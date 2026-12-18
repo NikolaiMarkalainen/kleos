@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import { useEffect, useRef, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AuditReport } from './AuditReport'
 import type { UploadState } from './useResumeUpload'
@@ -24,6 +24,10 @@ function isKnownError(code: string): code is KnownError {
 
 type UploadStatusProps = {
   state: UploadState
+  /** Opens the editor for the checked resume. */
+  onEdit?: () => void
+  /** Deletes the report and its edits from this tab. */
+  onDelete?: () => void
   ref?: Ref<HTMLDivElement>
 }
 
@@ -31,8 +35,14 @@ type UploadStatusProps = {
  * Says what happened to the uploaded resume. Always rendered, so screen readers
  * announce each change through its live region.
  */
-export function UploadStatus({ state, ref }: UploadStatusProps) {
+export function UploadStatus({ state, onEdit, onDelete, ref }: UploadStatusProps) {
   const { t } = useTranslation('upload')
+  const deletedRef = useRef<HTMLParagraphElement>(null)
+
+  useEffect(() => {
+    // The delete button is gone: keep focus on the confirmation instead of losing it.
+    if (state.status === 'deleted') deletedRef.current?.focus()
+  }, [state.status])
 
   return (
     <div ref={ref} aria-live="polite" className="mt-6 max-w-xl scroll-mt-24 empty:mt-0">
@@ -46,6 +56,15 @@ export function UploadStatus({ state, ref }: UploadStatusProps) {
         </p>
       )}
 
+      {state.status === 'deleted' && (
+        <p ref={deletedRef} tabIndex={-1} className="flex gap-3 text-ink-50 focus:outline-none">
+          <span aria-hidden="true" className="text-signal">
+            ✓
+          </span>
+          {t('delete.done')}
+        </p>
+      )}
+
       {state.status === 'failed' && (
         <p role="alert" className="flex gap-3 text-ink-50">
           <span aria-hidden="true" className="text-critical">
@@ -55,7 +74,14 @@ export function UploadStatus({ state, ref }: UploadStatusProps) {
         </p>
       )}
 
-      {state.status === 'done' && <AuditReport fileName={state.fileName} result={state.result} />}
+      {state.status === 'done' && (
+        <AuditReport
+          fileName={state.fileName}
+          result={state.result}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      )}
     </div>
   )
 }

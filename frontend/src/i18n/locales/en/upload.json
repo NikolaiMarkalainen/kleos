@@ -16,27 +16,20 @@
     },
     "allClear": "Every section has a heading applicant tracking systems recognize, and none of the usual sections are missing.",
     "findingsLabel": "Findings",
+    "fixLabel": "How to fix:",
     "sectionsLabel": "Sections we found",
     "noSections": "We didn't find any section headings.",
     "standardHeading": "recognized",
     "unusualHeading": "may be skipped",
+    "couldAdd": "You could also add:",
     "location": "page {{page}}",
+    "edit": "Edit your resume",
     "scope": "This check looks at your resume's sections. More checks are on the way."
   },
   "severity": {
     "critical": "Critical",
     "warning": "Warning",
     "suggestion": "Suggestion"
-  },
-  "findings": {
-    "add_section": {
-      "title": "No {{section}} section",
-      "body": "Applicant tracking systems look for a heading like “{{section}}”. If it applies to you, add one."
-    },
-    "rename_heading": {
-      "title": "“{{heading}}” may not be read as a section",
-      "body": "Applicant tracking systems look for common headings. Rename it to a standard one, such as “Experience” or “Projects”, so its content isn't skipped."
-    }
   },
   "sections": {
     "summary": "Summary",
@@ -64,5 +57,19 @@
     "too_much_text": "This PDF has far more text than a resume usually does. Check that you picked the right file.",
     "network_error": "We couldn't reach Kleos. Check your connection and try again.",
     "generic": "Something went wrong reading your resume. Try again in a moment."
+  },
+  "contactFields": {
+    "email": "Email",
+    "phone": "Phone number",
+    "location": "Location",
+    "linkedin": "LinkedIn profile",
+    "website": "Website"
+  },
+  "delete": {
+    "button": "Delete report",
+    "confirm": "Delete this report and any edits you made to your resume? This can't be undone.",
+    "yes": "Yes, delete",
+    "cancel": "Cancel",
+    "done": "Report deleted. Nothing from it is kept in this browser, and we never stored it."
   }
 }

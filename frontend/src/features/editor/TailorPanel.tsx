@@ -1,0 +1,301 @@
+import { useId, type Dispatch } from 'react'
+import { useTranslation } from 'react-i18next'
+import { improveCv } from '../../api/improve'
+import { PrimaryButton } from '../../components/PrimaryButton'
+import { SecondaryButton } from '../../components/SecondaryButton'
+import { severityStyle } from '../../components/severity'
+import { useCancellableRequest } from '../../hooks/useCancellableRequest'
+import { MAX_JOB_AD_CHARS, type JobKeyword, type JobMatch } from '../../types/improve'
+import { cn } from '../../utils/cn'
+import { canImprove, contentFromDraft, draftText, hasTerm, targetFieldId } from './content'
+import type { ResumeDraft } from './draft'
+import { fieldClasses, jumpTo } from './fields'
+import { ProposalReview } from './ProposalReview'
+import { reviewFrom, type EditorAction, type ReviewQuestion } from './review'
+
+const knownErrors = [
+  'ai_unavailable',
+  'ai_busy',
+  'ai_failed',
+  'rate_limited',
+  'no_text',
+  'cv_too_long',
+  'job_too_long',
+] as const
+
+type TailorPanelProps = {
+  draft: ResumeDraft
+  dispatch: Dispatch<EditorAction>
+}
+
+/**
+ * Paste a job ad, see how well the resume matches it, and review suggested rewrites.
+ * Works without a job ad too (general rewrites). Needs the resume sorted into fields first.
+ */
+export function TailorPanel({ draft, dispatch }: TailorPanelProps) {
+  const { t } = useTranslation('editor')
+  const { state, run, cancel } = useCancellableRequest()
+  const jobAdId = useId()
+  const hintId = useId()
+  const countId = useId()
+  const jobAd = draft.jobAd ?? ''
+  const organized = draft.sections.some((s) => s.entries)
+  const review = draft.review
+  const tooLong = jobAd.length > MAX_JOB_AD_CHARS
+
+  function check() {
+    if (tooLong) return
+    const { content, targets } = contentFromDraft(draft)
+    const ad = jobAd.trim() || null
+    void run(
+      (signal) => improveCv(ad ? { content, jobDescription: ad } : { content }, signal),
+      (improvement) => dispatch({ type: 'review', review: reviewFrom(improvement, targets, ad) }),
+    )
+  }
+
+  const errorCode = state.status === 'failed' ? state.errorCode : tooLong ? 'job_too_long' : null
+  const errorText =
+    errorCode === null
+      ? null
+      : (knownErrors as readonly string[]).includes(errorCode)
+        ? t(`tailor.errors.${errorCode as (typeof knownErrors)[number]}`)
+        : t('tailor.errors.generic')
+
+  return (
+    <section
+      aria-labelledby="editor-tailor-heading"
+      className="rounded-md border border-signal/40 bg-ink-900 p-4"
+    >
+      <h2 id="editor-tailor-heading" className="text-lg font-semibold">
+        {t('tailor.heading')}
+      </h2>
+      <p className="mt-1 text-sm text-ink-200">{t('tailor.intro')}</p>
+
+      <label
+        htmlFor={jobAdId}
+        className="mt-4 block font-mono text-xs tracking-widest text-ink-400 uppercase"
+      >
+        {t('tailor.jobAdLabel')}
+      </label>
+      <textarea
+        id={jobAdId}
+        value={jobAd}
+        rows={5}
+        aria-describedby={`${hintId} ${countId}`}
+        aria-invalid={tooLong || undefined}
+        onChange={(event) => dispatch({ type: 'jobAd', text: event.target.value })}
+        className={cn(fieldClasses, 'mt-2 max-h-[40vh] min-h-28 resize-y leading-relaxed')}
+      />
+      <div className="mt-1 flex flex-wrap justify-between gap-x-3 text-xs text-ink-400">
+        <p id={hintId}>{t('tailor.jobAdHint')}</p>
+        <p id={countId} className={cn('font-mono', tooLong && 'text-ink-50')}>
+          {t('tailor.jobAdCount', {
+            count: jobAd.length.toLocaleString('en'),
+            max: MAX_JOB_AD_CHARS.toLocaleString('en'),
+          })}
+        </p>
+      </div>
+
+      <div aria-live="polite" className="mt-3 space-y-3">
+        {errorText && (
+          <p role="alert" className="flex gap-2 text-sm text-ink-50">
+            <span aria-hidden="true" className={severityStyle.critical.text}>
+              {severityStyle.critical.icon}
+            </span>
+            {errorText}
+          </p>
+        )}
+        {!organized ? (
+          <p className="text-sm text-ink-200">{t('tailor.needOrganize')}</p>
+        ) : !canImprove(draft) ? (
+          <p className="text-sm text-ink-200">{t('tailor.nothingToImprove')}</p>
+        ) : state.status === 'working' ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="size-4 shrink-0 animate-spin rounded-full border-2 border-ink-700 border-t-signal motion-reduce:animate-none"
+            />
+            <p className="flex-1 text-sm text-ink-200">
+              {jobAd.trim() ? t('tailor.workingJob') : t('tailor.working')}
+            </p>
+            <SecondaryButton onClick={cancel}>{t('tailor.cancel')}</SecondaryButton>
+          </div>
+        ) : (
+          <PrimaryButton size="sm" withArrow onClick={check}>
+            {review ? t('tailor.again') : jobAd.trim() ? t('tailor.button') : t('tailor.buttonNoAd')}
+          </PrimaryButton>
+        )}
+        {review && state.status !== 'working' && (review.jobAd ?? '') !== jobAd.trim() && (
+          <p className="text-sm text-ink-200">{t('tailor.staleAd')}</p>
+        )}
+      </div>
+
+      {review?.jobMatch && <MatchSummary match={review.jobMatch} draft={draft} />}
+      {review && review.questions.length > 0 && (
+        <Questions questions={review.questions} draft={draft} />
+      )}
+      {review && <ProposalReview review={review} draft={draft} dispatch={dispatch} />}
+    </section>
+  )
+}
+
+function scoreLevel(score: number) {
+  return score >= 75 ? 'high' : score >= 50 ? 'medium' : 'low'
+}
+
+function MatchSummary({ match, draft }: { match: JobMatch; draft: ResumeDraft }) {
+  const { t } = useTranslation('editor')
+  const text = draftText(draft)
+  const level = scoreLevel(match.score)
+  const missing = (importance: JobKeyword['importance']) =>
+    match.keywords.filter((k) => k.importance === importance && !k.found)
+  const missingRequired = missing('required')
+  const missingPreferred = missing('preferred')
+  const respell = match.keywords.filter((k) => k.found && k.matchedAs)
+  const found = match.keywords.filter((k) => k.found && !k.matchedAs)
+
+  return (
+    <section aria-labelledby="editor-match-heading" className="mt-5 border-t border-ink-700 pt-4">
+      <h3 id="editor-match-heading" className="font-semibold">
+        {t('tailor.match.heading')}
+      </h3>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
+        <p className="text-3xl font-semibold tabular-nums">{t('tailor.match.score', { score: match.score })}</p>
+        <p className="font-medium">{t(`tailor.match.level.${level}`)}</p>
+      </div>
+      <div aria-hidden="true" className="mt-2 h-2 rounded-full bg-ink-700">
+        <div
+          className={cn(
+            'h-2 rounded-full',
+            level === 'high' ? 'bg-signal' : level === 'medium' ? 'bg-warning' : 'bg-critical',
+          )}
+          style={{ width: `${Math.max(2, Math.min(100, match.score))}%` }}
+        />
+      </div>
+      <p className="mt-2 text-sm text-ink-200">{match.preferredTotal > 0
+          ? t('tailor.match.explain', match)
+          : t('tailor.match.explainRequired', match)}</p>
+      <p className="mt-1 text-xs text-ink-400">{t('tailor.match.stale')}</p>
+
+      {missingRequired.length > 0 && (
+        <KeywordGroup
+          heading={t('tailor.match.missingRequired')}
+          hint={t('tailor.match.missingRequiredHint')}
+          keywords={missingRequired}
+          text={text}
+          icon={severityStyle.critical}
+        />
+      )}
+      {respell.length > 0 && (
+        <div className="mt-4">
+          <h4 className="text-sm font-semibold">{t('tailor.match.spelling')}</h4>
+          <ul className="mt-2 space-y-2 text-sm">
+            {respell.map((k) => (
+              <li key={k.term} className="flex gap-2">
+                <span aria-hidden="true" className={severityStyle.warning.text}>
+                  {severityStyle.warning.icon}
+                </span>
+                <span>
+                  {t('tailor.match.spellingItem', { term: k.term, matchedAs: k.matchedAs })}
+                  {hasTerm(text, k.term) && <NowAdded />}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {missingPreferred.length > 0 && (
+        <KeywordGroup
+          heading={t('tailor.match.missingPreferred')}
+          keywords={missingPreferred}
+          text={text}
+          icon={severityStyle.suggestion}
+        />
+      )}
+      {found.length > 0 && (
+        <details className="mt-4 text-sm">
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+            {t('tailor.match.found', { count: found.length })}
+          </summary>
+          <ul className="flex flex-wrap gap-2">
+            {found.map((k) => (
+              <li key={k.term} className="rounded border border-ink-700 px-2 py-1">
+                <span aria-hidden="true" className="text-signal">
+                  ✓{' '}
+                </span>
+                {k.term}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  )
+}
+
+function NowAdded() {
+  const { t } = useTranslation('editor')
+  return (
+    <span className="ml-2 inline-flex gap-1 font-medium text-signal">
+      <span aria-hidden="true">✓</span>
+      {t('tailor.match.nowAdded')}
+    </span>
+  )
+}
+
+type KeywordGroupProps = {
+  heading: string
+  hint?: string
+  keywords: JobKeyword[]
+  text: string
+  icon: { icon: string; text: string }
+}
+
+function KeywordGroup({ heading, hint, keywords, text, icon }: KeywordGroupProps) {
+  const { t } = useTranslation('editor')
+  return (
+    <div className="mt-4">
+      <h4 className="text-sm font-semibold">{heading}</h4>
+      {hint && <p className="mt-1 text-sm text-ink-200">{hint}</p>}
+      <ul className="mt-2 space-y-1 text-sm">
+        {keywords.map((k) => (
+          <li key={k.term} className="flex flex-wrap items-baseline gap-x-2">
+            <span aria-hidden="true" className={icon.text}>
+              {icon.icon}
+            </span>
+            <span className="font-medium text-ink-50">{k.term}</span>
+            <span className="text-xs text-ink-400">{t(`tailor.match.kinds.${k.kind}`)}</span>
+            {hasTerm(text, k.term) && <NowAdded />}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function Questions({ questions, draft }: { questions: ReviewQuestion[]; draft: ResumeDraft }) {
+  const { t } = useTranslation('editor')
+  return (
+    <section aria-labelledby="editor-questions-heading" className="mt-5 border-t border-ink-700 pt-4">
+      <h3 id="editor-questions-heading" className="font-semibold">
+        {t('tailor.questions.heading')}
+      </h3>
+      <p className="mt-1 text-sm text-ink-200">{t('tailor.questions.intro')}</p>
+      <ul className="mt-3 space-y-3">
+        {questions.map((q, index) => {
+          const fieldId = q.target ? targetFieldId(draft, q.target) : undefined
+          return (
+            <li key={`${q.path}-${index}`} className="text-sm">
+              <p className="text-ink-50">{q.question}</p>
+              {fieldId && (
+                <SecondaryButton className="mt-2" onClick={() => jumpTo(fieldId)}>
+                  {t('tailor.questions.goTo')}
+                </SecondaryButton>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}

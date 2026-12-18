@@ -5,6 +5,8 @@
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  /* The resume itself: a standard font every ATS and PDF reader knows, no web font. */
+  --font-resume: Arial, Helvetica, 'Liberation Sans', 'Nimbus Sans', sans-serif;
 
   /* Graphite greys with a faint green cast, from page background up to body text. */
   --color-ink-950: #0b0d0a;
@@ -57,6 +59,19 @@
     html {
       scroll-behavior: smooth;
     }
+  }
+
+  /* Printing (or saving as PDF) shows only the resume, on plain white paper. */
+  @media print {
+    html {
+      background-color: white;
+    }
+  }
+
+  /* A4 with the same 18 mm margins as the on-screen page in the editor's preview. */
+  @page {
+    size: A4;
+    margin: 18mm;
   }
 
   ::selection {

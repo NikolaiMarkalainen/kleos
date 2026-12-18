@@ -1,0 +1,17 @@
+{
+  "sections": {
+    "summary": "Profiili",
+    "experience": "Työkokemus",
+    "education": "Koulutus",
+    "skills": "Osaaminen",
+    "contact": "Yhteystiedot",
+    "projects": "Projektit",
+    "languages": "Kielitaito",
+    "certifications": "Sertifikaatit",
+    "awards": "Palkinnot",
+    "volunteering": "Vapaaehtoistyö",
+    "interests": "Harrastukset",
+    "references": "Suosittelijat",
+    "other": "Muut"
+  }
+}

@@ -1,35 +1,37 @@
-import { severityOrder, type Severity } from '../../components/severity'
-import type { SectionKind, SectionSuggestion } from '../../types/cv'
-
-/** A backend suggestion with the severity we show it at. */
-export type Finding = { severity: Severity; suggestion: SectionSuggestion }
+import type { SectionSuggestion, Severity } from '../../types/cv'
 
 /**
- * How serious a missing section is. Without work experience most applicant tracking
- * systems rank a resume very low; a missing summary only costs some context.
+ * Count of findings per severity, every severity present (zero if none).
+ * Severity comes from the backend, which decides how serious each finding is.
  */
-const missingSectionSeverity: Partial<Record<SectionKind, Severity>> = {
-  experience: 'critical',
-  education: 'warning',
-  skills: 'warning',
-}
-
-/** Severity of one suggestion. Unrecognized headings are a warning: the content may be skipped. */
-export function severityOf(suggestion: SectionSuggestion): Severity {
-  if (suggestion.type === 'rename_heading') return 'warning'
-  return missingSectionSeverity[suggestion.kind] ?? 'suggestion'
-}
-
-/** The suggestions as findings, most serious first; equal ones keep the server's order. */
-export function toFindings(suggestions: readonly SectionSuggestion[]): Finding[] {
-  return suggestions
-    .map((suggestion) => ({ severity: severityOf(suggestion), suggestion }))
-    .sort((a, b) => severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity))
-}
-
-/** Count of findings per severity, every severity present (zero if none). */
-export function countBySeverity(findings: readonly Finding[]): Record<Severity, number> {
+export function countBySeverity(
+  suggestions: readonly SectionSuggestion[],
+): Record<Severity, number> {
   const counts: Record<Severity, number> = { critical: 0, warning: 0, suggestion: 0 }
-  for (const { severity } of findings) counts[severity] += 1
+  for (const { severity } of suggestions) counts[severity] += 1
   return counts
+}
+
+/** Where on the resume a finding points, when it points at one place. */
+export function pageOf(suggestion: SectionSuggestion): number | undefined {
+  return suggestion.type === 'rename_heading' || suggestion.type === 'remove_content'
+    ? suggestion.page
+    : undefined
+}
+
+/**
+ * A key that tells findings apart, even several from the same rule
+ * (two unusual headings are both `non_standard_heading`).
+ */
+export function suggestionKey(suggestion: SectionSuggestion): string {
+  switch (suggestion.type) {
+    case 'add_section':
+      return `${suggestion.ruleId}:${suggestion.kind}`
+    case 'add_contact_field':
+      return `${suggestion.ruleId}:${suggestion.field}`
+    case 'rename_heading':
+      return `${suggestion.ruleId}:${suggestion.page}:${suggestion.heading}`
+    case 'remove_content':
+      return `${suggestion.ruleId}:${suggestion.page}:${suggestion.text}`
+  }
 }

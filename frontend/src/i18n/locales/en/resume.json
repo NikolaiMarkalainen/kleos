@@ -1,0 +1,17 @@
+{
+  "sections": {
+    "summary": "Summary",
+    "experience": "Experience",
+    "education": "Education",
+    "skills": "Skills",
+    "contact": "Contact",
+    "projects": "Projects",
+    "languages": "Languages",
+    "certifications": "Certifications",
+    "awards": "Awards",
+    "volunteering": "Volunteering",
+    "interests": "Interests",
+    "references": "References",
+    "other": "Other"
+  }
+}

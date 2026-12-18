@@ -38,11 +38,16 @@ function RichText({ i18nKey }: { i18nKey: RichKey }) {
 
 const sectionHeading = 'text-2xl font-semibold tracking-tight text-balance sm:text-3xl'
 
-export function LandingScreen() {
+type LandingScreenProps = {
+  /** Opens the editor for the checked resume. */
+  onEditResume?: () => void
+}
+
+export function LandingScreen({ onEditResume }: LandingScreenProps) {
   const { t } = useTranslation('landing')
   const fileInput = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLDivElement>(null)
-  const { state: uploadState, upload } = useResumeUpload()
+  const { state: uploadState, upload, deleteReport } = useResumeUpload()
 
   function handleUploadClick() {
     fileInput.current?.click()
@@ -93,7 +98,12 @@ export function LandingScreen() {
               onChange={handleFileChosen}
               data-testid="resume-file-input"
             />
-            <UploadStatus ref={statusRef} state={uploadState} />
+            <UploadStatus
+              ref={statusRef}
+              state={uploadState}
+              onEdit={onEditResume}
+              onDelete={deleteReport}
+            />
           </div>
           <ScanPreview />
         </section>

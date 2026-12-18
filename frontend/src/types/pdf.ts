@@ -55,3 +55,5 @@ export type PdfParseErrorCode =
   | 'pdf_timeout'
   | 'too_much_text'
   | 'internal_error'
+  /** Only from `/api/cv/sections` with a `lang` it does not support: a bug on our side. */
+  | 'unsupported_language'

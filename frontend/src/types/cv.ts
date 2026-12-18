@@ -43,17 +43,59 @@ export type Section = {
   blocks: SectionBlock[]
 }
 
-/** A suggested change to the resume's sections. */
-export type SectionSuggestion =
-  | { type: 'add_section'; kind: SectionKind }
-  | { type: 'rename_heading'; heading: string; page: number }
+/** How much a section or contact detail matters, per the backend's ruleset. */
+export type Importance = 'required' | 'recommended' | 'optional'
+
+/** How urgent a finding is. */
+export type Severity = 'critical' | 'warning' | 'suggestion'
+
+export type ContactField = 'email' | 'phone' | 'location' | 'linkedin' | 'website'
+
+/** Languages the backend writes its feedback in (`?lang=`) and recognizes resumes in. */
+export type FeedbackLanguage = 'en' | 'fi'
+
+/** What every suggestion carries: ready-to-show feedback in the requested language. */
+type SuggestionFeedback = {
+  /** Stable id of the rule, e.g. `missing_section.skills`. */
+  ruleId: string
+  severity: Severity
+  title: string
+  why: string
+  fix: string
+}
+
+/** A finding about the resume, with what to do about it. Sorted most severe first. */
+export type SectionSuggestion = SuggestionFeedback &
+  (
+    | { type: 'add_section'; kind: SectionKind; importance: Importance }
+    | { type: 'add_contact_field'; field: ContactField; importance: Importance }
+    | { type: 'rename_heading'; heading: string; page: number }
+    /** A line the resume should leave out, such as a date of birth. */
+    | { type: 'remove_content'; page: number; text: string }
+  )
+
+/** Which sections and contact details the resume has. Always lists every kind and field. */
+export type Checklist = {
+  sections: { kind: SectionKind; importance: Importance; present: boolean }[]
+  contactFields: {
+    field: ContactField
+    importance: Importance
+    present: boolean
+    /** Page it was found on; null when missing. */
+    page: number | null
+  }[]
+}
 
 export type CvSections = {
-  /** Version of the heading ruleset used. */
+  /** Version of the ruleset used. */
   rulesetVersion: number
+  /** The language the resume seems to be written in. */
+  language: FeedbackLanguage
   /** Blocks before the first heading: usually the name and contact details. */
   header: SectionBlock[]
   /** The sections in reading order. */
   sections: Section[]
+  checklist: Checklist
+  /** Findings, most severe first. */
   suggestions: SectionSuggestion[]
 }

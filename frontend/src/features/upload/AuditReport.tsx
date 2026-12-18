@@ -1,14 +1,21 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FindingItem } from '../../components/FindingItem'
+import { PrimaryButton } from '../../components/PrimaryButton'
 import { severityOrder, severityStyle } from '../../components/severity'
-import type { CvSections } from '../../types/cv'
+import type { CvSections, SectionSuggestion } from '../../types/cv'
 import { cn } from '../../utils/cn'
-import { countBySeverity, toFindings, type Finding } from './findings'
+import { DeleteReport } from './DeleteReport'
+import { EDIT_BUTTON_ID } from './editButton'
+import { countBySeverity, pageOf, suggestionKey } from './findings'
 
 type AuditReportProps = {
   fileName: string
   result: CvSections
+  /** Opens the editor for this resume; no button when left out. */
+  onEdit?: () => void
+  /** Deletes the report and its edits; no button when left out. */
+  onDelete?: () => void
 }
 
 /** Whether the server found anything at all to read in the resume. */
@@ -21,10 +28,10 @@ function hasText(result: CvSections) {
  * example report: a summary by severity, the findings most serious first, and the
  * sections that were recognized.
  */
-export function AuditReport({ fileName, result }: AuditReportProps) {
+export function AuditReport({ fileName, result, onEdit, onDelete }: AuditReportProps) {
   const { t } = useTranslation('upload')
   const captionId = useId()
-  const findings = toFindings(result.suggestions)
+  const findings = result.suggestions
   const counts = countBySeverity(findings)
 
   return (
@@ -48,6 +55,7 @@ export function AuditReport({ fileName, result }: AuditReportProps) {
           <Summary findings={findings} counts={counts} />
           {findings.length > 0 && <FindingList findings={findings} />}
           <SectionList result={result} />
+          <CouldAdd result={result} />
         </>
       ) : (
         <p className="mt-5 flex gap-3 text-ink-50">
@@ -56,6 +64,17 @@ export function AuditReport({ fileName, result }: AuditReportProps) {
           </span>
           {t('noText')}
         </p>
+      )}
+
+      {(onEdit || onDelete) && (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          {onEdit && hasText(result) && (
+            <PrimaryButton id={EDIT_BUTTON_ID} withArrow onClick={onEdit}>
+              {t('report.edit')}
+            </PrimaryButton>
+          )}
+          {onDelete && <DeleteReport onDelete={onDelete} />}
+        </div>
       )}
 
       <p className="mt-6 text-xs text-ink-400">{t('report.scope')}</p>
@@ -67,7 +86,7 @@ function Summary({
   findings,
   counts,
 }: {
-  findings: Finding[]
+  findings: SectionSuggestion[]
   counts: ReturnType<typeof countBySeverity>
 }) {
   const { t } = useTranslation('upload')
@@ -107,7 +126,7 @@ function Summary({
   )
 }
 
-function FindingList({ findings }: { findings: Finding[] }) {
+function FindingList({ findings }: { findings: SectionSuggestion[] }) {
   const { t } = useTranslation('upload')
 
   return (
@@ -116,35 +135,49 @@ function FindingList({ findings }: { findings: Finding[] }) {
         {t('report.findingsLabel')}
       </h3>
       <ul className="mt-3 divide-y divide-ink-700 border-y border-ink-700">
-        {findings.map(({ severity, suggestion }, index) => {
-          const severityLabel = t(`severity.${severity}`)
-          if (suggestion.type === 'add_section') {
-            const section = t(`sections.${suggestion.kind}`)
-            return (
-              <FindingItem
-                key={index}
-                severity={severity}
-                severityLabel={severityLabel}
-                title={t('findings.add_section.title', { section })}
-              >
-                {t('findings.add_section.body', { section })}
-              </FindingItem>
-            )
-          }
+        {findings.map((finding) => {
+          const page = pageOf(finding)
           return (
             <FindingItem
-              key={index}
-              severity={severity}
-              severityLabel={severityLabel}
-              title={t('findings.rename_heading.title', { heading: suggestion.heading })}
-              location={t('report.location', { page: suggestion.page })}
+              key={suggestionKey(finding)}
+              severity={finding.severity}
+              severityLabel={t(`severity.${finding.severity}`)}
+              title={finding.title}
+              location={page === undefined ? undefined : t('report.location', { page })}
             >
-              {t('findings.rename_heading.body')}
+              {finding.type === 'remove_content' && (
+                <span className="block border-l-2 border-ink-700 pl-2 font-mono text-xs break-words text-ink-50">
+                  {finding.text}
+                </span>
+              )}
+              <span className="block">{finding.why}</span>
+              <span className="block">
+                <span className="font-medium text-ink-50">{t('report.fixLabel')}</span> {finding.fix}
+              </span>
             </FindingItem>
           )
         })}
       </ul>
     </>
+  )
+}
+
+/** Optional sections and contact details the resume does not have: never findings, just ideas. */
+function CouldAdd({ result }: { result: CvSections }) {
+  const { t } = useTranslation('upload')
+  const ideas = [
+    ...result.checklist.sections
+      .filter((item) => item.importance === 'optional' && !item.present && item.kind !== 'contact')
+      .map((item) => t(`sections.${item.kind}`)),
+    ...result.checklist.contactFields
+      .filter((item) => item.importance === 'optional' && !item.present)
+      .map((item) => t(`contactFields.${item.field}`)),
+  ]
+  if (ideas.length === 0) return null
+  return (
+    <p className="mt-4 text-sm text-ink-200">
+      <span className="font-medium text-ink-50">{t('report.couldAdd')}</span> {ideas.join(', ')}
+    </p>
   )
 }
 

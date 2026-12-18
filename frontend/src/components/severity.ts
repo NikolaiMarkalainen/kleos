@@ -1,5 +1,7 @@
+import type { Severity } from '../types/cv'
+
 /** How urgent a finding is. Always shown with a shape and a text label, never by color alone. */
-export type Severity = 'critical' | 'warning' | 'suggestion'
+export type { Severity }
 
 /** Most urgent first: the order findings are listed in. */
 export const severityOrder: readonly Severity[] = ['critical', 'warning', 'suggestion']

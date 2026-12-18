@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { emptyChecklist, suggest } from '../../test/cvFixtures'
 import type { CvSections } from '../../types/cv'
 import { UploadStatus } from './UploadStatus'
 
@@ -6,7 +7,9 @@ const sections: CvSections = {
   rulesetVersion: 1,
   header: [{ lines: [{ page: 1, text: 'Jane Example', bbox: { x0: 0, y0: 0, x1: 0, y1: 0 } }] }],
   sections: [],
-  suggestions: [{ type: 'add_section', kind: 'education' }],
+  language: 'en',
+  checklist: emptyChecklist,
+  suggestions: [suggest.addSection('education')],
 }
 
 describe('UploadStatus', () => {
@@ -25,7 +28,7 @@ describe('UploadStatus', () => {
   it('shows the report once the check is done', () => {
     render(<UploadStatus state={{ status: 'done', fileName: 'resume.pdf', result: sections }} />)
     expect(screen.getByRole('region', { name: 'Your report resume.pdf' })).toBeInTheDocument()
-    expect(screen.getByText('No Education section')).toBeInTheDocument()
+    expect(screen.getByText('Add a education section')).toBeInTheDocument()
   })
 
   it('shows a specific message for known errors as an alert', () => {

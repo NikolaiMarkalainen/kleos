@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import { emptyChecklist, suggest } from '../../test/cvFixtures'
 import userEvent from '@testing-library/user-event'
 import type { CvSections } from '../../types/cv'
 import { LandingScreen } from './LandingScreen'
@@ -7,7 +8,9 @@ const report: CvSections = {
   rulesetVersion: 1,
   header: [{ lines: [{ page: 1, text: 'Jane Example', bbox: { x0: 0, y0: 0, x1: 0, y1: 0 } }] }],
   sections: [],
-  suggestions: [{ type: 'add_section', kind: 'summary' }],
+  language: 'en',
+  checklist: emptyChecklist,
+  suggestions: [suggest.addSection('summary')],
 }
 
 function resumeFile(name = 'resume.pdf') {
@@ -45,10 +48,10 @@ describe('LandingScreen upload', () => {
 
     await user.upload(fileInput(), resumeFile())
 
-    expect(await screen.findByText('No Summary section')).toBeInTheDocument()
+    expect(await screen.findByText('Add a summary section')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledOnce()
     const [url] = fetchMock.mock.calls[0] as unknown as [string]
-    expect(url).toMatch(/\/api\/cv\/sections$/)
+    expect(url).toMatch(/\/api\/cv\/sections\?lang=en$/)
     const hero = screen.getByRole('region', {
       name: 'Get your resume past the software and in front of a person.',
     })

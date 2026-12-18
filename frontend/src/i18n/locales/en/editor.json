@@ -1,0 +1,222 @@
+{
+  "back": "Back to your report",
+  "backShort": "Report",
+  "print": "Print or save as PDF",
+  "printShort": "Save PDF",
+  "heading": "Edit your resume",
+  "pageTitle": "Edit your resume · Kleos",
+  "intro": "This is your text exactly as we read it from {{fileName}}. Edit it here and check the preview. Nothing is saved on our servers: your changes stay in this browser tab until you close it.",
+  "noResume": {
+    "heading": "No resume to edit yet",
+    "body": "Upload your resume first. Once we've checked it, you can edit it here.",
+    "action": "Go to upload"
+  },
+  "suggestions": {
+    "heading": "Suggestions",
+    "progress": "{{fixed}} of {{total}} fixed",
+    "fixed": "Fixed",
+    "add": "Add {{section}} section",
+    "goTo": "Go to “{{heading}}”",
+    "goToContact": "Go to contact details",
+    "goToLine": "Go to the line",
+    "markDone": "Mark as done",
+    "undoDone": "Not done yet",
+    "goToEntry": "Go to the entry",
+    "about": "About: {{subject}}"
+  },
+  "header": {
+    "label": "Name and contact details",
+    "hint": "One per line. The first line is your name."
+  },
+  "language": {
+    "legend": "Resume language",
+    "hint": "Standard headings switch to this language. Your own text and unusual headings stay as you wrote them.",
+    "options": {
+      "en": "English",
+      "fi": "Finnish (Suomi)"
+    }
+  },
+  "photo": {
+    "heading": "Photo",
+    "toggle": "Add a photo to my resume",
+    "advice": "Only add one where photos are expected, as in Finland, Germany and much of Europe. In the US, UK and Canada, leave it out. Applicant tracking systems ignore photos either way.",
+    "choose": "Choose a photo",
+    "change": "Change photo",
+    "remove": "Remove photo",
+    "hint": "JPEG, PNG or WebP. It stays in this browser tab and is never uploaded.",
+    "alt": "Your photo",
+    "errors": {
+      "not_image": "That file isn't an image. Choose a JPEG, PNG or WebP photo.",
+      "too_large": "That photo is over 10 MB. Choose a smaller one.",
+      "unreadable": "We couldn't read that image. Try another photo."
+    }
+  },
+  "sections": {
+    "heading": "Sections",
+    "headingLabel": "Heading",
+    "fromPdf": "{{heading}} (from your PDF)",
+    "unrecognized": "Applicant tracking systems may not recognize this heading. Pick a standard one.",
+    "textLabel": "Text",
+    "textHint": "A blank line starts a new entry. Start a line with • or - to make it a bullet.",
+    "moveUp": "Move {{heading}} up",
+    "moveDown": "Move {{heading}} down",
+    "remove": "Remove {{heading}}",
+    "removeShort": "Remove",
+    "removed": "Removed {{heading}}.",
+    "undo": "Undo",
+    "empty": "No sections yet.",
+    "addLabel": "Add a section",
+    "addButton": "Add",
+    "allAdded": "Every standard section is already in your resume."
+  },
+  "preview": {
+    "heading": "Preview",
+    "label": "Resume preview",
+    "emptySection": "Nothing here yet."
+  },
+  "organize": {
+    "heading": "Sort into fields",
+    "intro": "Let AI sort your resume into jobs, schools and skills, so you can edit each entry on its own. It only keeps text that's already in your resume: anything else is left out. This replaces the sections below, and you can undo it.",
+    "button": "Organize into fields",
+    "needFile": "This page was reloaded, so we need your PDF again. Choose the same file.",
+    "chooseFile": "Choose your PDF",
+    "working": "Organizing your resume… This usually takes 10 to 30 seconds.",
+    "cancel": "Cancel",
+    "retry": "Try again",
+    "done": "Organized into fields. Check each entry: the AI can misread a layout.",
+    "leftOut_one": "We left out {{count}} item the AI suggested that we couldn't find in your resume.",
+    "leftOut_other": "We left out {{count}} items the AI suggested that we couldn't find in your resume.",
+    "undo": "Undo organizing",
+    "errors": {
+      "ai_unavailable": "Organizing with AI isn't available right now. You can keep editing the text yourself.",
+      "ai_busy": "The AI is busy right now. Try again in a minute.",
+      "ai_failed": "The AI couldn't organize this resume. Try again, or keep editing the text yourself.",
+      "rate_limited": "You've reached the limit for organizing with AI for now. Try again in an hour.",
+      "no_text": "We couldn't find any text in this PDF to organize.",
+      "cv_too_long": "This resume is too long to organize with AI. You can still edit the text yourself."
+    }
+  },
+  "entries": {
+    "fields": {
+      "experience": {
+        "title": "Job title",
+        "organization": "Employer"
+      },
+      "education": {
+        "title": "Degree or qualification",
+        "organization": "School"
+      },
+      "projects": {
+        "title": "Project",
+        "organization": "Link"
+      },
+      "certifications": {
+        "title": "Certificate",
+        "organization": "Issuer"
+      },
+      "default": {
+        "title": "Title",
+        "organization": "Organization"
+      }
+    },
+    "location": "Location",
+    "start": "Start",
+    "end": "End",
+    "datesHint": "Write dates the same way everywhere, for example 01/2022 or Jan 2022.",
+    "bullets": "Highlights",
+    "bulletsHint": "One per line.",
+    "entryLabel": "Entry {{number}}: {{title}}",
+    "untitled": "Untitled",
+    "add": "Add entry",
+    "remove": "Remove entry {{number}}",
+    "moveUp": "Move entry {{number}} up",
+    "moveDown": "Move entry {{number}} down"
+  },
+  "tailor": {
+    "heading": "Tailor to a job",
+    "intro": "Paste a job ad to see how well your resume matches it, and get suggested rewrites for your summary and bullet points. Nothing changes until you accept a suggestion.",
+    "jobAdLabel": "Job ad (optional)",
+    "jobAdHint": "Paste the whole ad. Without one, you get general suggestions.",
+    "jobAdCount": "{{count}} of {{max}} characters",
+    "button": "Check match and suggest rewrites",
+    "buttonNoAd": "Suggest rewrites",
+    "again": "Check again",
+    "needOrganize": "First sort your resume into fields above, so suggestions can point at each job.",
+    "nothingToImprove": "Add a summary or a job first: those are what the suggestions rewrite.",
+    "working": "Reading your resume… This usually takes 10 to 30 seconds.",
+    "workingJob": "Comparing your resume with the job ad… This usually takes 10 to 30 seconds.",
+    "cancel": "Cancel",
+    "staleAd": "You changed the job ad since these results. Check again to update them.",
+    "errors": {
+      "ai_unavailable": "Suggestions with AI aren't available right now. You can keep editing yourself.",
+      "ai_busy": "The AI is busy right now. Try again in a minute.",
+      "ai_failed": "The AI couldn't make suggestions this time. Try again.",
+      "rate_limited": "You've reached the limit for AI suggestions for now. Try again in an hour.",
+      "no_text": "There's nothing to rewrite yet: add a summary or a job first.",
+      "cv_too_long": "This resume is too long for AI suggestions.",
+      "job_too_long": "This job ad is too long. Paste up to 15,000 characters, for example just the description and requirements.",
+      "generic": "Something went wrong. Try again."
+    },
+    "match": {
+      "heading": "Job match",
+      "score": "{{score}} of 100",
+      "level": {
+        "high": "Strong match",
+        "medium": "Partial match",
+        "low": "Weak match"
+      },
+      "explain": "Your resume has {{requiredFound}} of {{requiredTotal}} required keywords from the ad and {{preferredFound}} of {{preferredTotal}} nice-to-have ones. Required ones count double. Applicant tracking systems rank resumes by these exact words.",
+      "explainRequired": "Your resume has {{requiredFound}} of {{requiredTotal}} required keywords from the ad. Applicant tracking systems rank resumes by these exact words.",
+      "stale": "The score is from when you checked. Check again after editing to update it.",
+      "missingRequired": "Required, but not in your resume",
+      "missingRequiredHint": "If you have it, add it to your skills or to a job where you used it. Only add what's true.",
+      "missingPreferred": "Nice to have, not in your resume",
+      "spelling": "Use the ad's exact words",
+      "spellingItem": "You wrote “{{matchedAs}}”, the ad says “{{term}}”. Use the ad's spelling: these systems match exact words.",
+      "nowAdded": "Now in your resume",
+      "found": "Already in your resume ({{count}})",
+      "kinds": {
+        "hard_skill": "skill",
+        "soft_skill": "soft skill",
+        "qualification": "qualification",
+        "job_title": "job title",
+        "language": "language",
+        "other": "other"
+      }
+    },
+    "questions": {
+      "heading": "Add a number?",
+      "intro": "The AI wanted a fact your resume doesn't give. Add it only if it's true.",
+      "goTo": "Go to the text"
+    },
+    "review": {
+      "heading": "Suggested rewrites",
+      "progress": "{{done}} of {{total}} reviewed",
+      "intro": "Compare each one with your text. Removed words are struck through, added words are underlined.",
+      "heldBack_one": "We held back {{count}} suggestion that added facts not in your resume.",
+      "heldBack_other": "We held back {{count}} suggestions that added facts not in your resume.",
+      "none": "No rewrites to suggest.",
+      "where": {
+        "headline": "Headline",
+        "summary": "Summary",
+        "summaryNew": "Summary (new)",
+        "bullet": "{{entry}}: highlight",
+        "unknown": "Your resume"
+      },
+      "now": "Now",
+      "nowEmpty": "Nothing yet",
+      "suggested": "Suggested",
+      "why": "Why:",
+      "accept": "Accept",
+      "edit": "Edit",
+      "reject": "Reject",
+      "yourVersion": "Your version",
+      "saveEdit": "Accept my version",
+      "cancelEdit": "Cancel",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "undo": "Undo",
+      "changed": "You've changed this text since, so it can't be swapped in. Edit it yourself or reject it."
+    }
+  }
+}

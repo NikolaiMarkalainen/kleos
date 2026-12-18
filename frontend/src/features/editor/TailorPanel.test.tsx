@@ -1,0 +1,138 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { cvSections, section } from '../../test/cvFixtures'
+import { extraction } from '../../test/extractFixtures'
+import { improvement } from '../../test/improveFixtures'
+import { forgetUploadedFile, rememberUploadedFile } from '../upload/uploadedFile'
+import { EditorScreen } from './EditorScreen'
+
+const report = cvSections({
+  sections: [section('experience', 'Experience', ['Software Engineer', 'I built the billing service'])],
+})
+
+/** Answers organize with the sample extraction, and improve with `improveAnswer`. */
+function mockApi(improveAnswer: () => Response = () => Response.json(improvement())) {
+  const fetchMock = vi.fn((url: string) =>
+    Promise.resolve(url.includes('/extract') ? Response.json(extraction()) : improveAnswer()),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+async function organized() {
+  const user = userEvent.setup()
+  render(<EditorScreen reportId="r1" fileName="resume.pdf" report={report} onBack={vi.fn()} />)
+  const tailor = screen.getByRole('region', { name: 'Tailor to a job' })
+  expect(within(tailor).getByText(/First sort your resume into fields/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Organize into fields/ }))
+  await screen.findByText(/Organized into fields/)
+  return { user, tailor }
+}
+
+describe('TailorPanel', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    rememberUploadedFile('r1', new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' }))
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    forgetUploadedFile()
+  })
+
+  it('checks the match against a pasted job ad, missing required keywords first', async () => {
+    const fetchMock = mockApi()
+    const { user, tailor } = await organized()
+
+    await user.type(within(tailor).getByRole('textbox', { name: 'Job ad (optional)' }), 'We need Kubernetes')
+    await user.click(within(tailor).getByRole('button', { name: /Check match and suggest rewrites/ }))
+
+    const body = JSON.parse(String((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body))
+    expect(body.jobDescription).toBe('We need Kubernetes')
+    expect(body.content.contact.email).toBeNull()
+    expect(body.content.experience[0].highlights).toContain('I built the billing service')
+
+    const match = await within(tailor).findByRole('region', { name: 'Job match' })
+    expect(match).toHaveTextContent('57 of 100')
+    expect(match).toHaveTextContent('Partial match')
+    expect(match).toHaveTextContent('2 of 3 required keywords')
+    const required = within(match).getByText('Required, but not in your resume').parentElement!
+    expect(required).toHaveTextContent('Kubernetes')
+    expect(within(match).getByText(/You wrote “Postgres”, the ad says “PostgreSQL”/)).toBeInTheDocument()
+
+    // Adding the keyword yourself shows up straight away; nothing is added for you.
+    expect(within(required).queryByText('Now in your resume')).not.toBeInTheDocument()
+    const skills = screen.getAllByRole('textbox', { name: 'Text' }).find((box) =>
+      (box as HTMLTextAreaElement).value.includes('TypeScript'),
+    )!
+    await user.type(skills, ', Kubernetes')
+    expect(within(required).getByText('Now in your resume')).toBeInTheDocument()
+  })
+
+  it('shows each rewrite before and after, and accepts, edits and rejects them', async () => {
+    mockApi()
+    const { user, tailor } = await organized()
+    await user.click(within(tailor).getByRole('button', { name: 'Suggest rewrites' }))
+
+    const review = await within(tailor).findByRole('region', { name: 'Suggested rewrites' })
+    expect(review).toHaveTextContent('0 of 2 reviewed')
+    expect(review).toHaveTextContent('We held back 1 suggestion that added facts')
+    const bullet = within(review).getByRole('listitem', { name: /Software Engineer, Example Corp/ })
+    expect(within(bullet).getByText('I built', { selector: 'del' })).toBeInTheDocument()
+    expect(within(bullet).getByText('Built', { selector: 'ins' })).toBeInTheDocument()
+
+    // Accept puts it in place of the old bullet.
+    await user.click(within(bullet).getByRole('button', { name: /^Accept/ }))
+    const highlights = screen.getAllByRole('textbox', { name: 'Highlights' })[0]
+    expect(highlights).toHaveValue('Built the billing service\nCut page load time by 35%')
+    expect(review).toHaveTextContent('1 of 2 reviewed')
+
+    // Undo puts the old one back.
+    await user.click(within(review).getByRole('button', { name: /^Undo/ }))
+    expect(highlights).toHaveValue('I built the billing service\nCut page load time by 35%')
+
+    // Edit, then accept your own version.
+    const again = within(review).getByRole('listitem', { name: /Software Engineer, Example Corp/ })
+    await user.click(within(again).getByRole('button', { name: /^Edit/ }))
+    const own = within(again).getByRole('textbox', { name: 'Your version' })
+    await user.clear(own)
+    await user.type(own, 'Built billing for 3 shops')
+    await user.click(within(again).getByRole('button', { name: 'Accept my version' }))
+    expect(highlights).toHaveValue('Built billing for 3 shops\nCut page load time by 35%')
+
+    // Reject leaves the text alone.
+    const summary = within(review).getByRole('listitem', { name: 'Summary (new)' })
+    expect(summary).toHaveTextContent('Nothing yet')
+    await user.click(within(summary).getByRole('button', { name: /^Reject/ }))
+    expect(screen.queryByRole('heading', { name: 'Summary' })).not.toBeInTheDocument()
+    expect(review).toHaveTextContent('2 of 2 reviewed')
+  })
+
+  it('asks for missing numbers and goes to the text', async () => {
+    mockApi()
+    const { user, tailor } = await organized()
+    await user.click(within(tailor).getByRole('button', { name: 'Suggest rewrites' }))
+    const questions = await within(tailor).findByRole('region', { name: 'Add a number?' })
+    expect(questions).toHaveTextContent('How many customers used the billing service?')
+    await user.click(within(questions).getAllByRole('button', { name: 'Go to the text' })[0])
+    expect(screen.getAllByRole('textbox', { name: 'Highlights' })[0]).toHaveFocus()
+  })
+
+  it('stops a too-long job ad before sending', async () => {
+    const fetchMock = mockApi()
+    const { user, tailor } = await organized()
+    const ad = within(tailor).getByRole('textbox', { name: 'Job ad (optional)' })
+    await user.click(ad)
+    await user.paste('x'.repeat(15_001))
+    expect(within(tailor).getByRole('alert')).toHaveTextContent(/too long/)
+    expect(ad).toHaveAttribute('aria-invalid', 'true')
+    await user.click(within(tailor).getByRole('button', { name: /Check match/ }))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('explains AI errors', async () => {
+    mockApi(() => Response.json({ error: { code: 'rate_limited', message: 'x' } }, { status: 429 }))
+    const { user, tailor } = await organized()
+    await user.click(within(tailor).getByRole('button', { name: 'Suggest rewrites' }))
+    expect(await within(tailor).findByRole('alert')).toHaveTextContent(/limit for AI suggestions/)
+  })
+})
