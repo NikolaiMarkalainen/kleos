@@ -1,0 +1,20 @@
+{
+  "reading": "Reading {{fileName}}…",
+  "success_one": "Read {{count}} page from {{fileName}}.",
+  "success_other": "Read {{count}} pages from {{fileName}}.",
+  "noText": "We couldn't find any text in this PDF. It's probably a scanned image, and most applicant tracking systems can't read those either.",
+  "previewToggle": "Show the text we found",
+  "pageLabel": "Page {{number}}",
+  "errors": {
+    "not_pdf": "That file isn't a PDF. Export your resume as a PDF and try again.",
+    "file_too_large": "That file is over 10 MB. Try exporting a smaller PDF.",
+    "empty_file": "That file is empty. Choose your resume PDF and try again.",
+    "encrypted_pdf": "This PDF is password-protected. Save a copy without a password and try again.",
+    "malformed_pdf": "This PDF looks damaged, so we couldn't read it. Try exporting it again.",
+    "no_pages": "This PDF has no pages. Choose your resume PDF and try again.",
+    "pdf_timeout": "This PDF took too long to read. Try exporting it again.",
+    "too_much_text": "This PDF has far more text than a resume usually does. Check that you picked the right file.",
+    "network_error": "We couldn't reach Kleos. Check your connection and try again.",
+    "generic": "Something went wrong reading your resume. Try again in a moment."
+  }
+}

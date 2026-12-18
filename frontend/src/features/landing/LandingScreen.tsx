@@ -1,6 +1,9 @@
+import { useRef, type ChangeEvent } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Highlight } from '../../components/Highlight'
 import { PrimaryButton } from '../../components/PrimaryButton'
+import { UploadStatus } from '../upload/UploadStatus'
+import { useResumeUpload } from '../upload/useResumeUpload'
 import { LandingNav } from './LandingNav'
 import { ScanPreview } from './ScanPreview'
 
@@ -37,9 +40,22 @@ const sectionHeading = 'text-2xl font-semibold tracking-tight text-balance sm:te
 
 export function LandingScreen() {
   const { t } = useTranslation('landing')
+  const fileInput = useRef<HTMLInputElement>(null)
+  const statusRef = useRef<HTMLDivElement>(null)
+  const { state: uploadState, upload } = useResumeUpload()
 
   function handleUploadClick() {
-    // TODO: open the resume upload flow (PDF file picker, then send it via src/api/) once it exists.
+    fileInput.current?.click()
+  }
+
+  function handleFileChosen(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    // Clear the input so choosing the same file again still triggers a change.
+    event.target.value = ''
+    if (!file) return
+    void upload(file)
+    // The navbar and closing buttons are far from the status line: bring it into view.
+    statusRef.current?.scrollIntoView({ block: 'nearest' })
   }
 
   return (
@@ -58,7 +74,9 @@ export function LandingScreen() {
             >
               <RichText i18nKey="hero.headline" />
             </h1>
-            <p className="mt-6 max-w-xl text-lg text-ink-200"><RichText i18nKey="hero.intro" /></p>
+            <p className="mt-6 max-w-xl text-lg text-ink-200">
+              <RichText i18nKey="hero.intro" />
+            </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <PrimaryButton withArrow onClick={handleUploadClick} aria-describedby="upload-hint">
                 {t('uploadCta.label')}
@@ -67,6 +85,15 @@ export function LandingScreen() {
                 {t('uploadCta.hint')}
               </span>
             </div>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/pdf,.pdf"
+              hidden
+              onChange={handleFileChosen}
+              data-testid="resume-file-input"
+            />
+            <UploadStatus ref={statusRef} state={uploadState} />
           </div>
           <ScanPreview />
         </section>
