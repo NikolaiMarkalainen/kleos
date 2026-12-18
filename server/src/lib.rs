@@ -6,8 +6,10 @@
 //!
 //! Endpoints:
 //! - `POST /api/pdf/parse`: see [`pdf`].
+//! - `POST /api/cv/sections`: see [`cv`].
 
 pub mod cors;
+pub mod cv;
 pub mod error;
 pub mod pdf;
 
@@ -34,6 +36,7 @@ pub fn router<S: AsRef<str>>(allowed_origins: &[S]) -> Result<Router, InvalidOri
     let cors = cors::layer(allowed_origins)?;
     Ok(Router::new()
         .route("/api/pdf/parse", post(pdf::parse_upload))
+        .route("/api/cv/sections", post(cv::sections_upload))
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES))
         .layer(cors))
 }

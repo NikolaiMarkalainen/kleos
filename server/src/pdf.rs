@@ -5,6 +5,7 @@
 //! [`ErrorBody`](crate::ErrorBody) with a `4xx` status.
 
 use axum::Json;
+use axum::body::Bytes;
 use axum::extract::Multipart;
 use cv_core::{ParsedPdf, parse_pdf};
 
@@ -13,24 +14,29 @@ use crate::error::ApiError;
 /// The multipart field that carries the PDF.
 pub const FILE_FIELD: &str = "file";
 
-pub(crate) async fn parse_upload(mut multipart: Multipart) -> Result<Json<ParsedPdf>, ApiError> {
-    let bytes = loop {
-        let field = multipart
-            .next_field()
-            .await
-            .map_err(ApiError::BadUpload)?
-            .ok_or(ApiError::MissingFile)?;
-        if field.name() == Some(FILE_FIELD) {
-            break field.bytes().await.map_err(ApiError::BadUpload)?;
-        }
-    };
-
+pub(crate) async fn parse_upload(multipart: Multipart) -> Result<Json<ParsedPdf>, ApiError> {
+    let bytes = read_pdf_field(multipart).await?;
     // Parsing is CPU-bound; keep it off the async worker threads.
     let parsed = tokio::task::spawn_blocking(move || parse_pdf(&bytes))
         .await
         .map_err(|_| ApiError::Internal)?
         .map_err(ApiError::Pdf)?;
     Ok(Json(parsed))
+}
+
+/// Reads the uploaded file from the [`FILE_FIELD`] form field, skipping any
+/// other fields. Size limits apply through the router's body limit.
+pub(crate) async fn read_pdf_field(mut multipart: Multipart) -> Result<Bytes, ApiError> {
+    loop {
+        let field = multipart
+            .next_field()
+            .await
+            .map_err(ApiError::BadUpload)?
+            .ok_or(ApiError::MissingFile)?;
+        if field.name() == Some(FILE_FIELD) {
+            return field.bytes().await.map_err(ApiError::BadUpload);
+        }
+    }
 }
 
 #[cfg(test)]

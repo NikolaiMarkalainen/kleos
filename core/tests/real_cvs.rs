@@ -58,5 +58,12 @@ fn real_cvs_parse_into_readable_text() {
             text.contains('@'),
             "{name}: no email address found in the text"
         );
+        let cv = cv_core::split_sections(&parsed)
+            .unwrap_or_else(|error| panic!("{name}: failed to split sections: {error}"));
+        assert!(
+            cv.sections.len() >= 2,
+            "{name}: found only {} section(s)",
+            cv.sections.len()
+        );
     }
 }

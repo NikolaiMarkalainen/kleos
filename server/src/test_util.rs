@@ -39,7 +39,12 @@ pub(crate) fn multipart_body(field: &str, filename: &str, content: &[u8]) -> Vec
 
 /// Posts a multipart body to `/api/pdf/parse`; returns status and JSON body.
 pub(crate) async fn post_upload(body: Vec<u8>) -> (StatusCode, serde_json::Value) {
-    let request = Request::post("/api/pdf/parse")
+    post_upload_to("/api/pdf/parse", body).await
+}
+
+/// Posts a multipart body to `path`; returns status and JSON body.
+pub(crate) async fn post_upload_to(path: &str, body: Vec<u8>) -> (StatusCode, serde_json::Value) {
+    let request = Request::post(path)
         .header(
             header::CONTENT_TYPE,
             format!("multipart/form-data; boundary={BOUNDARY}"),
