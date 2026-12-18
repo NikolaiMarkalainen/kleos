@@ -1,0 +1,7 @@
+# Rust workspace: builds both crates together with one Cargo.lock and one
+# target/ folder. Run cargo commands from the repo root.
+#   core/   - cv-adjuster-core: UI-free product logic (no web code)
+#   server/ - cv-adjuster-server: HTTP API over the core
+[workspace]
+members = ["core", "server"]
+resolver = "3"

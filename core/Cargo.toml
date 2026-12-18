@@ -1,0 +1,24 @@
+[package]
+name = "cv-adjuster-core"
+version = "0.1.0"
+edition = "2024"
+description = "UI-free core library for CV Adjuster: PDF parsing, CV audit and job tailoring."
+publish = false
+
+[lib]
+name = "cv_core"
+
+[features]
+# Exposes `cv_core::test_support` (builds PDFs in memory) to other crates'
+# tests. Never enable it in a production build.
+test-support = ["dep:lopdf"]
+
+[dependencies]
+pdf-extract = "0.12"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+lopdf = { version = "0.42", optional = true }
+
+[dev-dependencies]
+lopdf = "0.42"
+serde_json = "1"

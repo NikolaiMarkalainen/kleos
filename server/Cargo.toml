@@ -1,0 +1,27 @@
+[package]
+name = "cv-adjuster-server"
+version = "0.1.0"
+edition = "2024"
+description = "HTTP API for CV Adjuster: exposes the core library to the web frontend."
+publish = false
+
+[lib]
+name = "cv_server"
+
+[[bin]]
+name = "cv-server"
+path = "src/main.rs"
+
+[dependencies]
+cv-adjuster-core = { path = "../core" }
+axum = { version = "0.8", features = ["multipart"] }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+tower-http = { version = "0.7", features = ["cors"] }
+
+[dev-dependencies]
+cv-adjuster-core = { path = "../core", features = ["test-support"] }
+http-body-util = "0.1"
+serde_json = "1"
+tower = { version = "0.5", features = ["util"] }
