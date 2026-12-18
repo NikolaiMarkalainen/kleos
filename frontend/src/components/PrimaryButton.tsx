@@ -5,15 +5,29 @@ type PrimaryButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> 
   children: ReactNode
   /** Show a trailing arrow, for actions that start a flow. */
   withArrow?: boolean
+  /** `md` for page content, `sm` for tight spots like the navbar. Both stay at least 44px tall. */
+  size?: 'md' | 'sm'
 }
 
-/** The screen's main action: solid signal-colored button, at least 48px tall. */
-export function PrimaryButton({ children, withArrow = false, className, ...props }: PrimaryButtonProps) {
+const sizeClasses = {
+  md: 'min-h-12 px-6 text-base',
+  sm: 'min-h-11 px-4 text-sm',
+} as const
+
+/** The screen's main action: a solid signal-colored button. */
+export function PrimaryButton({
+  children,
+  withArrow = false,
+  size = 'md',
+  className,
+  ...props
+}: PrimaryButtonProps) {
   return (
     <button
       type="button"
       className={cn(
-        'inline-flex min-h-12 items-center gap-2 rounded-md bg-signal px-6 text-base font-semibold text-ink-950 transition-colors hover:bg-signal-dim focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal motion-reduce:transition-none',
+        'inline-flex items-center gap-2 rounded-md bg-signal font-semibold text-ink-950 transition-colors hover:bg-signal-dim focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal motion-reduce:transition-none',
+        sizeClasses[size],
         className,
       )}
       {...props}

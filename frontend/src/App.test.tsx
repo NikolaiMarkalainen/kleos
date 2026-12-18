@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import App from './App'
 
-const HEADLINE = 'Get your CV past the software and in front of a person.'
+const HEADLINE = 'Get your resume past the software and in front of a person.'
 
 describe('App landing screen', () => {
   it('has exactly one h1, the headline', () => {
@@ -16,18 +16,21 @@ describe('App landing screen', () => {
     expect(screen.getByText('Kleos')).toBeInTheDocument()
   })
 
-  it('offers the upload button twice: in the hero and at the end', () => {
+  it('offers the upload button in the navbar, the hero and at the end', () => {
     render(<App />)
-    expect(screen.getAllByRole('button', { name: 'Upload your CV' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Upload your resume' })).toHaveLength(3)
+    expect(
+      within(screen.getByRole('banner')).getByRole('button', { name: 'Upload your resume' }),
+    ).toBeInTheDocument()
 
     const hero = screen.getByRole('region', { name: HEADLINE })
-    const heroButton = within(hero).getByRole('button', { name: 'Upload your CV' })
+    const heroButton = within(hero).getByRole('button', { name: 'Upload your resume' })
     expect(heroButton).toHaveAccessibleDescription('PDF file')
 
     const closing = screen.getByRole('region', {
       name: 'Your next application deserves a second look.',
     })
-    expect(within(closing).getByRole('button', { name: 'Upload your CV' })).toBeInTheDocument()
+    expect(within(closing).getByRole('button', { name: 'Upload your resume' })).toBeInTheDocument()
   })
 
   it('explains why candidates get filtered out', () => {
@@ -39,7 +42,7 @@ describe('App landing screen', () => {
   it('describes both features with a title and subtitle', () => {
     render(<App />)
     const region = screen.getByRole('region', { name: 'Two ways to get noticed' })
-    expect(within(region).getByRole('heading', { level: 3, name: 'Audit your CV' })).toBeInTheDocument()
+    expect(within(region).getByRole('heading', { level: 3, name: 'Audit your resume' })).toBeInTheDocument()
     expect(
       within(region).getByText('Find out what the software and the recruiter see.'),
     ).toBeInTheDocument()
@@ -57,7 +60,7 @@ describe('App landing screen', () => {
     const list = within(region).getByRole('list')
     expect(list.tagName).toBe('OL')
     const steps = within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(steps).toEqual(['Upload your CV.', 'Read your report.', 'Tailor it to a job.'])
+    expect(steps).toEqual(['Upload your resume.', 'Read your report.', 'Tailor it to a job.'])
     expect(
       within(list).getByText(/Your versions stay saved for the next application\./),
     ).toBeInTheDocument()
@@ -76,7 +79,7 @@ describe('App landing screen', () => {
       'Your data, your call',
     ])
     expect(
-      within(region).getByText('Download or delete your CVs and account anytime.'),
+      within(region).getByText('Download or delete your resumes and account anytime.'),
     ).toBeInTheDocument()
     expect(screen.queryByText(/nothing stored outside your machine/i)).not.toBeInTheDocument()
   })

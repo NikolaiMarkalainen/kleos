@@ -19,22 +19,45 @@ const exampleFindings: ExampleFinding[] = [
   { id: 'filler', severity: 'suggestion', page: 1 },
 ]
 
-/** Severity is shown as a shape plus a text label, never by color alone. */
-const severityIcon: Record<Severity, string> = {
-  critical: '▲',
-  warning: '◆',
-  suggestion: '○',
+/** Severity is shown as color plus a shape and a text label, never by color alone. */
+const severityStyle: Record<Severity, { icon: string; text: string; chip: string; edge: string }> = {
+  critical: {
+    icon: '▲',
+    text: 'text-critical',
+    chip: 'bg-critical/15 text-critical',
+    edge: 'border-critical',
+  },
+  warning: {
+    icon: '◆',
+    text: 'text-warning',
+    chip: 'bg-warning/15 text-warning',
+    edge: 'border-warning',
+  },
+  suggestion: {
+    icon: '○',
+    text: 'text-suggestion',
+    chip: 'bg-suggestion/15 text-suggestion',
+    edge: 'border-suggestion',
+  },
 }
+
+const colorTransition = 'transition-colors duration-500 motion-reduce:transition-none'
 
 /**
  * A static example of an audit report for the landing screen: the score counts up
- * from "your CV today" to "with Kleos" and the findings flip to fixed.
+ * from "your resume today" to "with Kleos" and the findings flip to fixed.
+ * Hovering the report (or tapping it on touch screens) plays it again once it has finished.
  * Clearly captioned as an example: it is not real data.
  */
 export function ScanPreview() {
   const { t } = useTranslation('landing')
-  const { value: score, done } = useCountUp(SCORE_BEFORE, SCORE_AFTER, {
+  const {
+    value: score,
+    done,
+    replay,
+  } = useCountUp(SCORE_BEFORE, SCORE_AFTER, {
     delay: 1200,
+    replayDelay: 500,
     duration: 1800,
   })
   const improving = score > SCORE_BEFORE || done
@@ -43,7 +66,10 @@ export function ScanPreview() {
   return (
     <figure
       aria-labelledby="scan-preview-caption"
-      className="relative overflow-hidden rounded-xl border border-ink-700 bg-ink-900 p-5 sm:p-6"
+      onPointerEnter={() => {
+        if (done) replay()
+      }}
+      className="relative overflow-hidden rounded-xl border border-ink-700 bg-ink-900 p-5 transition-colors duration-300 hover:border-ink-400 motion-reduce:transition-none sm:p-6"
     >
       <span
         aria-hidden="true"
@@ -96,8 +122,9 @@ export function ScanPreview() {
       <div aria-hidden="true" className="mt-3 h-1 bg-ink-700">
         <div
           className={cn(
-            'h-1 origin-left transition-all duration-1800 ease-out motion-reduce:transition-none',
-            improving ? 'scale-x-91 bg-signal' : 'scale-x-54 bg-ink-400',
+            'h-1 origin-left transition-all ease-out motion-reduce:transition-none',
+            // Grow slowly with the count; snap back quickly when the report replays.
+            improving ? 'scale-x-91 bg-signal duration-1800' : 'scale-x-54 bg-ink-400 duration-300',
           )}
         />
       </div>
@@ -110,19 +137,36 @@ export function ScanPreview() {
       </p>
       <ul className="mt-3 divide-y divide-ink-700 border-y border-ink-700">
         {exampleFindings.map(({ id, severity, page }) => (
-          <li key={id} className="flex gap-3 py-3 text-sm">
-            <span aria-hidden="true" className="w-4 shrink-0 text-center text-ink-50">
-              {done ? '✓' : severityIcon[severity]}
+          <li
+            key={id}
+            className={cn(
+              'flex gap-3 border-l-2 py-3 pl-3 text-sm',
+              colorTransition,
+              done ? 'border-signal/40' : severityStyle[severity].edge,
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'w-4 shrink-0 text-center',
+                colorTransition,
+                done ? 'text-signal' : severityStyle[severity].text,
+              )}
+            >
+              {done ? '✓' : severityStyle[severity].icon}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-mono text-xs tracking-wider text-ink-400 uppercase">
+              <span
+                className={cn(
+                  'inline-block rounded-sm px-1.5 py-0.5 font-mono text-xs tracking-wider uppercase',
+                  // Keeps its severity color after the fix, so you still see what was fixed.
+                  severityStyle[severity].chip,
+                )}
+              >
                 {t(`preview.severity.${severity}`)}
               </span>
               <span
-                className={cn(
-                  'block transition-colors duration-500 motion-reduce:transition-none',
-                  done ? 'text-ink-400' : 'text-ink-50',
-                )}
+                className={cn('mt-1 block', colorTransition, done ? 'text-ink-400' : 'text-ink-50')}
               >
                 {t(`preview.findings.${id}`)}
               </span>

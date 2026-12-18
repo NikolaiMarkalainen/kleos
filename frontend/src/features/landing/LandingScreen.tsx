@@ -1,5 +1,7 @@
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
+import { Highlight } from '../../components/Highlight'
 import { PrimaryButton } from '../../components/PrimaryButton'
+import { LandingNav } from './LandingNav'
 import { ScanPreview } from './ScanPreview'
 
 const features = ['audit', 'tailoring'] as const
@@ -11,24 +13,38 @@ function ordinal(index: number): string {
   return String(index + 1).padStart(2, '0')
 }
 
+/** Tags translators can use to color key words: `<hl>` for the promise, `<alert>` for the problem. */
+const highlightTags = {
+  hl: <Highlight />,
+  alert: <Highlight tone="critical" />,
+}
+
+type RichKey =
+  | 'hero.headline'
+  | 'hero.intro'
+  | 'problem.heading'
+  | 'problem.body'
+  | 'features.heading'
+  | 'closing.heading'
+
+/** A landing string that may contain highlight tags. */
+function RichText({ i18nKey }: { i18nKey: RichKey }) {
+  const { t } = useTranslation('landing')
+  return <Trans t={t} i18nKey={i18nKey} components={highlightTags} />
+}
+
 const sectionHeading = 'text-2xl font-semibold tracking-tight text-balance sm:text-3xl'
 
 export function LandingScreen() {
   const { t } = useTranslation('landing')
-  const { t: tCommon } = useTranslation()
 
   function handleUploadClick() {
-    // TODO: open the CV upload flow (PDF file picker, then send it via src/api/) once it exists.
+    // TODO: open the resume upload flow (PDF file picker, then send it via src/api/) once it exists.
   }
 
   return (
-    <div className="min-h-screen bg-ink-950 bg-grid text-ink-50">
-      <header className="mx-auto flex max-w-6xl items-center px-6 py-5 sm:px-10">
-        <p className="flex items-center gap-2 font-mono text-sm font-medium">
-          <span aria-hidden="true" className="size-2 rounded-full bg-signal" />
-          {tCommon('app.title')}
-        </p>
-      </header>
+    <div id="top" className="min-h-screen bg-ink-950 bg-grid text-ink-50">
+      <LandingNav onUploadClick={handleUploadClick} />
 
       <main className="mx-auto max-w-6xl px-6 pb-16 sm:px-10 lg:pb-24">
         <section
@@ -40,9 +56,9 @@ export function LandingScreen() {
               id="hero-heading"
               className="text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl"
             >
-              {t('hero.headline')}
+              <RichText i18nKey="hero.headline" />
             </h1>
-            <p className="mt-6 max-w-xl text-lg text-ink-200">{t('hero.intro')}</p>
+            <p className="mt-6 max-w-xl text-lg text-ink-200"><RichText i18nKey="hero.intro" /></p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <PrimaryButton withArrow onClick={handleUploadClick} aria-describedby="upload-hint">
                 {t('uploadCta.label')}
@@ -60,14 +76,18 @@ export function LandingScreen() {
           className="grid gap-6 border-t border-ink-700 py-12 lg:grid-cols-2 lg:gap-16 lg:py-20"
         >
           <h2 id="problem-heading" className={sectionHeading}>
-            {t('problem.heading')}
+            <RichText i18nKey="problem.heading" />
           </h2>
-          <p className="text-lg text-ink-200">{t('problem.body')}</p>
+          <p className="text-lg text-ink-200"><RichText i18nKey="problem.body" /></p>
         </section>
 
-        <section aria-labelledby="features-heading" className="py-12 lg:py-20">
+        <section
+          id="features"
+          aria-labelledby="features-heading"
+          className="scroll-mt-20 py-12 lg:py-20"
+        >
           <h2 id="features-heading" className={sectionHeading}>
-            {t('features.heading')}
+            <RichText i18nKey="features.heading" />
           </h2>
           <ul className="mt-8 grid gap-4 md:grid-cols-2">
             {features.map((feature, index) => (
@@ -85,7 +105,11 @@ export function LandingScreen() {
           </ul>
         </section>
 
-        <section aria-labelledby="steps-heading" className="py-12 lg:py-20">
+        <section
+          id="how-it-works"
+          aria-labelledby="steps-heading"
+          className="scroll-mt-20 py-12 lg:py-20"
+        >
           <h2 id="steps-heading" className={sectionHeading}>
             {t('steps.heading')}
           </h2>
@@ -102,7 +126,11 @@ export function LandingScreen() {
           </ol>
         </section>
 
-        <section aria-labelledby="principles-heading" className="border-t border-ink-700 py-12">
+        <section
+          id="principles"
+          aria-labelledby="principles-heading"
+          className="scroll-mt-20 border-t border-ink-700 py-12"
+        >
           <h2
             id="principles-heading"
             className="font-mono text-xs tracking-widest text-ink-400 uppercase"
@@ -134,7 +162,7 @@ export function LandingScreen() {
             id="closing-heading"
             className="mx-auto max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
           >
-            {t('closing.heading')}
+            <RichText i18nKey="closing.heading" />
           </h2>
           <PrimaryButton withArrow onClick={handleUploadClick} className="mt-8">
             {t('uploadCta.label')}

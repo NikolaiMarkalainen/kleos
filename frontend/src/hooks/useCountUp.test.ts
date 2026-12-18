@@ -25,7 +25,7 @@ describe('useCountUp', () => {
   it('starts at the first number', () => {
     mockReducedMotion(false)
     const { result } = renderHook(() => useCountUp(54, 91, { duration: 1000, delay: 500 }))
-    expect(result.current).toEqual({ value: 54, done: false })
+    expect(result.current).toMatchObject({ value: 54, done: false })
   })
 
   it('waits for the delay, then counts up to the target', () => {
@@ -40,12 +40,34 @@ describe('useCountUp', () => {
     expect(result.current.value).toBeLessThan(91)
 
     act(() => vi.advanceTimersByTime(1500))
-    expect(result.current).toEqual({ value: 91, done: true })
+    expect(result.current).toMatchObject({ value: 91, done: true })
   })
 
   it('jumps straight to the target when the user prefers reduced motion', () => {
     mockReducedMotion(true)
     const { result } = renderHook(() => useCountUp(54, 91, { duration: 1000, delay: 500 }))
-    expect(result.current).toEqual({ value: 91, done: true })
+    expect(result.current).toMatchObject({ value: 91, done: true })
+  })
+
+  it('replays from the start, using the replay delay', () => {
+    mockReducedMotion(false)
+    const { result } = renderHook(() =>
+      useCountUp(54, 91, { duration: 1000, delay: 500, replayDelay: 100 }),
+    )
+    act(() => vi.advanceTimersByTime(2000))
+    expect(result.current).toMatchObject({ value: 91, done: true })
+
+    act(() => result.current.replay())
+    expect(result.current).toMatchObject({ value: 54, done: false })
+
+    act(() => vi.advanceTimersByTime(1200))
+    expect(result.current).toMatchObject({ value: 91, done: true })
+  })
+
+  it('ignores replay when the user prefers reduced motion', () => {
+    mockReducedMotion(true)
+    const { result } = renderHook(() => useCountUp(54, 91))
+    act(() => result.current.replay())
+    expect(result.current).toMatchObject({ value: 91, done: true })
   })
 })

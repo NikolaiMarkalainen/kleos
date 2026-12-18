@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { ScanPreview } from './ScanPreview'
 
 function mockReducedMotion(matches: boolean) {
@@ -35,10 +35,10 @@ describe('ScanPreview', () => {
 
   it('starts with the current score, its explanation and open findings', () => {
     render(<ScanPreview />)
-    expect(screen.getByText('Your CV today')).toBeInTheDocument()
+    expect(screen.getByText('Your resume today')).toBeInTheDocument()
     expect(screen.getByText('54/100')).toBeInTheDocument()
     expect(
-      screen.getByText('Many systems will misread this CV: its layout and dates confuse them.'),
+      screen.getByText('Many systems will misread this resume: its layout and dates confuse them.'),
     ).toBeInTheDocument()
 
     const items = screen.getAllByRole('listitem')
@@ -60,8 +60,13 @@ describe('ScanPreview', () => {
       screen.getByText('Every section reads cleanly, and recruiters see your results first.'),
     ).toBeInTheDocument()
     expect(screen.getAllByText('Fixed')).toHaveLength(3)
-    // Severity labels stay, so the reader still knows what was fixed.
-    expect(screen.getByText('Critical')).toBeInTheDocument()
+    // Severity labels keep their color, so the reader still knows what was fixed.
+    expect(screen.getByText('Critical')).toHaveClass('text-critical')
+    expect(screen.getByText('Warning')).toHaveClass('text-warning')
+    expect(screen.getByText('Suggestion')).toHaveClass('text-suggestion')
+    screen.getAllByRole('listitem').forEach((item) => {
+      expect(within(item).getByText('Fixed')).toBeInTheDocument()
+    })
   })
 
   it('shows the improved state at once when the user prefers reduced motion', () => {
@@ -69,5 +74,31 @@ describe('ScanPreview', () => {
     render(<ScanPreview />)
     expect(screen.getByText('91/100')).toBeInTheDocument()
     expect(screen.getAllByText('Fixed')).toHaveLength(3)
+  })
+
+  it('replays the before-and-after when hovered after it has finished', () => {
+    render(<ScanPreview />)
+    const report = screen.getByRole('figure', { name: 'Example report' })
+    act(() => vi.advanceTimersByTime(4000))
+    expect(screen.getByText('91/100')).toBeInTheDocument()
+
+    fireEvent.pointerEnter(report)
+    expect(screen.getByText('Your resume today')).toBeInTheDocument()
+    expect(screen.getByText('54/100')).toBeInTheDocument()
+    expect(screen.queryByText('Fixed')).not.toBeInTheDocument()
+
+    act(() => vi.advanceTimersByTime(3000))
+    expect(screen.getByText('91/100')).toBeInTheDocument()
+    expect(screen.getAllByText('Fixed')).toHaveLength(3)
+  })
+
+  it('does not restart while it is still playing', () => {
+    render(<ScanPreview />)
+    const report = screen.getByRole('figure', { name: 'Example report' })
+    act(() => vi.advanceTimersByTime(2000))
+    const midway = report.textContent
+
+    fireEvent.pointerEnter(report)
+    expect(report.textContent).toBe(midway)
   })
 })

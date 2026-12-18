@@ -1,23 +1,30 @@
 {
+  "nav": {
+    "label": "Main",
+    "features": "Features",
+    "howItWorks": "How it works",
+    "principles": "Principles",
+    "menu": "Menu"
+  },
   "uploadCta": {
-    "label": "Upload your CV",
+    "label": "Upload your resume",
     "hint": "PDF file"
   },
   "hero": {
-    "headline": "Get your CV past the software and in front of a person.",
-    "intro": "You send applications and hear nothing back. Often the problem isn't you: it's how your CV reads to the software that screens it, and the recruiter who skims it in seconds. Kleos shows you exactly what's in the way, and how to fix it."
+    "headline": "Get your resume past the software and in front of <hl>a person</hl>.",
+    "intro": "You send applications and hear nothing back. Often the problem isn't you: it's how your resume reads to the software that screens it, and the recruiter who skims it in seconds. Kleos shows you <hl>exactly what's in the way</hl>, and how to fix it."
   },
   "preview": {
     "caption": "Example report",
     "scoreLabel": "ATS readability",
     "phase": {
-      "before": "Your CV today",
+      "before": "Your resume today",
       "after": "With Kleos"
     },
     "score": "{{score}}/100",
     "delta": "+{{delta}}",
     "scoreHint": {
-      "before": "Many systems will misread this CV: its layout and dates confuse them.",
+      "before": "Many systems will misread this resume: its layout and dates confuse them.",
       "after": "Every section reads cleanly, and recruiters see your results first."
     },
     "summary": "Example: ATS readability goes from {{before}} to {{after}} out of 100 once the findings below are fixed.",
@@ -36,13 +43,13 @@
     }
   },
   "problem": {
-    "heading": "Why good candidates get filtered out",
-    "body": "Before a person reads your CV, software often has to read it first. Two columns, a table, a fancy heading or dates in three formats can scramble what it sees. Then a recruiter skims what's left. You never find out which of the two said no."
+    "heading": "Why good candidates get <alert>filtered out</alert>",
+    "body": "Before a person reads your resume, software often has to read it first. Two columns, a table, a fancy heading or dates in three formats can scramble what it sees. Then a recruiter skims what's left. You never find out <alert>which of the two said no</alert>."
   },
   "features": {
-    "heading": "Two ways to get noticed",
+    "heading": "Two ways to <hl>get noticed</hl>",
     "audit": {
-      "title": "Audit your CV",
+      "title": "Audit your resume",
       "subtitle": "Find out what the software and the recruiter see.",
       "body": "An honest score, every problem ranked from critical to cosmetic, and a plain-language fix for each. No jargon, no guessing."
     },
@@ -55,7 +62,7 @@
   "steps": {
     "heading": "How it works",
     "upload": {
-      "title": "Upload your CV.",
+      "title": "Upload your resume.",
       "body": "Just the PDF you already have."
     },
     "report": {
@@ -64,14 +71,14 @@
     },
     "tailor": {
       "title": "Tailor it to a job.",
-      "body": "Apply the changes you agree with and download a clean, ATS-ready CV. Your versions stay saved for the next application."
+      "body": "Apply the changes you agree with and download a clean, ATS-ready resume. Your versions stay saved for the next application."
     }
   },
   "principles": {
     "heading": "Our principles",
     "noInvention": {
       "title": "Nothing invented",
-      "body": "We rework what's already in your CV. We never add skills or numbers you don't have."
+      "body": "We rework what's already in your resume. We never add skills or numbers you don't have."
     },
     "explained": {
       "title": "Every change explained",
@@ -79,14 +86,14 @@
     },
     "noTraining": {
       "title": "Never used for training",
-      "body": "Your CV is processed to help you, not to train AI models."
+      "body": "Your resume is processed to help you, not to train AI models."
     },
     "yourData": {
       "title": "Your data, your call",
-      "body": "Download or delete your CVs and account anytime."
+      "body": "Download or delete your resumes and account anytime."
     }
   },
   "closing": {
-    "heading": "Your next application deserves a second look."
+    "heading": "Your next application deserves a <hl>second look</hl>."
   }
 }

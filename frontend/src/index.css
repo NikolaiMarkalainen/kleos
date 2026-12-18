@@ -19,6 +19,12 @@
   --color-signal: #c8f04a;
   --color-signal-dim: #a6cc2e;
 
+  /* Finding severity. Always paired with a shape and a text label, never color alone.
+     Each is at least 6.5:1 against ink-900. */
+  --color-critical: #ff6b5a;
+  --color-warning: #f5b83d;
+  --color-suggestion: #6cb6ff;
+
   --animate-scan: scan 3.5s ease-in-out infinite;
 
   @keyframes scan {
@@ -45,6 +51,12 @@
     background-color: var(--color-ink-950);
     color: var(--color-ink-50);
     font-family: var(--font-sans);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 
   ::selection {
