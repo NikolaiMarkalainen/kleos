@@ -1,1 +1,54 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* Graphite greys with a faint green cast, from page background up to body text. */
+  --color-ink-950: #0b0d0a;
+  --color-ink-900: #121510;
+  --color-ink-800: #1c2019;
+  --color-ink-700: #2b3027;
+  --color-ink-400: #8b9184;
+  --color-ink-200: #c9cdc2;
+  --color-ink-50: #edede8;
+
+  /* The one accent: scores, the primary action, focus. */
+  --color-signal: #c8f04a;
+  --color-signal-dim: #a6cc2e;
+
+  --animate-scan: scan 3.5s ease-in-out infinite;
+
+  @keyframes scan {
+    0%,
+    100% {
+      top: 0%;
+    }
+    50% {
+      top: 100%;
+    }
+  }
+}
+
+/* Faint measuring grid behind the page. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(var(--color-ink-800) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-ink-800) 1px, transparent 1px);
+  background-size: 2rem 2rem;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-ink-950);
+    color: var(--color-ink-50);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: var(--color-signal);
+    color: var(--color-ink-950);
+  }
+}
