@@ -1,13 +1,32 @@
 {
-  "version": 3,
-  "description": "What a CV is expected to contain, what it should leave out, and the feedback shown for each. `sections`: standard section headings that ATS software recognizes (matched case-insensitively after trimming punctuation) and how important each section is. `contactFields`: contact details looked for in the CV (not in the references section). `places`: cities and countries that count as a location when they appear in the CV's header or contact section. `unwantedContent`: things a CV should not contain. Importance: a missing `required` item is a critical finding, a missing `recommended` one a warning; `optional` items are only reported in the checklist and need no feedback. Every feedback has English (`en`) and Finnish (`fi`) text; `{heading}` is replaced with the heading found.",
+  "version": 4,
+  "description": "What a CV is expected to contain, what it should leave out, and the feedback shown for each. `sections`: standard section headings that ATS software recognizes (matched case-insensitively after trimming punctuation) and how important each section is. `contactFields`: contact details looked for in the CV (not in the references section). `places`: cities and countries that count as a location when they appear in the CV's header or contact section. `unwantedContent`: things a CV should not contain. Importance: a missing `required` item is a critical finding, a missing `recommended` one a warning; `optional` items are only reported in the checklist and need no feedback. Every feedback has English (`en`) and Finnish (`fi`) text; `{heading}` is replaced with the heading found. `contentChecks`: checks run on the contents extracted from the CV (job entries, education entries, bullet points); `phrases` are matched as whole words.",
   "sections": [
     {
       "kind": "summary",
       "importance": "recommended",
       "headings": {
-        "en": ["summary", "profile", "professional summary", "about me", "about", "personal profile", "career summary", "objective", "career objective"],
-        "fi": ["kuvaus", "profiili", "tiivistelmä", "esittely", "minusta", "henkilökuvaus", "yhteenveto", "tavoite"]
+        "en": [
+          "summary",
+          "profile",
+          "professional summary",
+          "about me",
+          "about",
+          "personal profile",
+          "career summary",
+          "objective",
+          "career objective"
+        ],
+        "fi": [
+          "kuvaus",
+          "profiili",
+          "tiivistelmä",
+          "esittely",
+          "minusta",
+          "henkilökuvaus",
+          "yhteenveto",
+          "tavoite"
+        ]
       },
       "feedback": {
         "en": {
@@ -26,8 +45,22 @@
       "kind": "experience",
       "importance": "required",
       "headings": {
-        "en": ["experience", "work experience", "professional experience", "employment", "employment history", "work history", "career history"],
-        "fi": ["työkokemus", "kokemus", "työhistoria", "työpaikat", "ammatillinen kokemus"]
+        "en": [
+          "experience",
+          "work experience",
+          "professional experience",
+          "employment",
+          "employment history",
+          "work history",
+          "career history"
+        ],
+        "fi": [
+          "työkokemus",
+          "kokemus",
+          "työhistoria",
+          "työpaikat",
+          "ammatillinen kokemus"
+        ]
       },
       "feedback": {
         "en": {
@@ -46,8 +79,18 @@
       "kind": "education",
       "importance": "required",
       "headings": {
-        "en": ["education", "academic background", "education and training", "qualifications"],
-        "fi": ["koulutus", "opinnot", "koulutustausta", "tutkinnot"]
+        "en": [
+          "education",
+          "academic background",
+          "education and training",
+          "qualifications"
+        ],
+        "fi": [
+          "koulutus",
+          "opinnot",
+          "koulutustausta",
+          "tutkinnot"
+        ]
       },
       "feedback": {
         "en": {
@@ -66,8 +109,26 @@
       "kind": "skills",
       "importance": "required",
       "headings": {
-        "en": ["skills", "technical skills", "key skills", "core skills", "competencies", "competences", "core competencies", "expertise", "tech stack"],
-        "fi": ["osaaminen", "osaamiset", "taidot", "tekninen osaaminen", "tekniset taidot", "ammattitaito", "vahvuudet"]
+        "en": [
+          "skills",
+          "technical skills",
+          "key skills",
+          "core skills",
+          "competencies",
+          "competences",
+          "core competencies",
+          "expertise",
+          "tech stack"
+        ],
+        "fi": [
+          "osaaminen",
+          "osaamiset",
+          "taidot",
+          "tekninen osaaminen",
+          "tekniset taidot",
+          "ammattitaito",
+          "vahvuudet"
+        ]
       },
       "feedback": {
         "en": {
@@ -86,24 +147,49 @@
       "kind": "contact",
       "importance": "optional",
       "headings": {
-        "en": ["contact", "contact details", "contact information", "contacts"],
-        "fi": ["yhteystiedot", "yhteystieto"]
+        "en": [
+          "contact",
+          "contact details",
+          "contact information",
+          "contacts"
+        ],
+        "fi": [
+          "yhteystiedot",
+          "yhteystieto"
+        ]
       }
     },
     {
       "kind": "projects",
       "importance": "optional",
       "headings": {
-        "en": ["projects", "personal projects", "side projects", "selected projects", "portfolio"],
-        "fi": ["projektit", "projekteja", "omat projektit", "projektikokemus"]
+        "en": [
+          "projects",
+          "personal projects",
+          "side projects",
+          "selected projects",
+          "portfolio"
+        ],
+        "fi": [
+          "projektit",
+          "projekteja",
+          "omat projektit",
+          "projektikokemus"
+        ]
       }
     },
     {
       "kind": "languages",
       "importance": "recommended",
       "headings": {
-        "en": ["languages", "language skills"],
-        "fi": ["kielitaito", "kielet"]
+        "en": [
+          "languages",
+          "language skills"
+        ],
+        "fi": [
+          "kielitaito",
+          "kielet"
+        ]
       },
       "feedback": {
         "en": {
@@ -122,40 +208,84 @@
       "kind": "certifications",
       "importance": "optional",
       "headings": {
-        "en": ["certifications", "certificates", "licenses", "licenses and certifications", "courses", "training"],
-        "fi": ["sertifikaatit", "sertifikaatti", "pätevyydet", "kurssit", "lisäkoulutus"]
+        "en": [
+          "certifications",
+          "certificates",
+          "licenses",
+          "licenses and certifications",
+          "courses",
+          "training"
+        ],
+        "fi": [
+          "sertifikaatit",
+          "sertifikaatti",
+          "pätevyydet",
+          "kurssit",
+          "lisäkoulutus"
+        ]
       }
     },
     {
       "kind": "awards",
       "importance": "optional",
       "headings": {
-        "en": ["awards", "achievements", "honors", "honours"],
-        "fi": ["saavutukset", "palkinnot", "ansiot"]
+        "en": [
+          "awards",
+          "achievements",
+          "honors",
+          "honours"
+        ],
+        "fi": [
+          "saavutukset",
+          "palkinnot",
+          "ansiot"
+        ]
       }
     },
     {
       "kind": "volunteering",
       "importance": "optional",
       "headings": {
-        "en": ["volunteering", "volunteer experience", "volunteer work"],
-        "fi": ["vapaaehtoistyö", "luottamustehtävät", "järjestötoiminta"]
+        "en": [
+          "volunteering",
+          "volunteer experience",
+          "volunteer work"
+        ],
+        "fi": [
+          "vapaaehtoistyö",
+          "luottamustehtävät",
+          "järjestötoiminta"
+        ]
       }
     },
     {
       "kind": "interests",
       "importance": "optional",
       "headings": {
-        "en": ["interests", "hobbies", "hobbies and interests"],
-        "fi": ["harrastukset", "kiinnostuksen kohteet"]
+        "en": [
+          "interests",
+          "hobbies",
+          "hobbies and interests"
+        ],
+        "fi": [
+          "harrastukset",
+          "kiinnostuksen kohteet"
+        ]
       }
     },
     {
       "kind": "references",
       "importance": "optional",
       "headings": {
-        "en": ["references", "referees"],
-        "fi": ["suosittelijat", "referenssit", "suositukset"]
+        "en": [
+          "references",
+          "referees"
+        ],
+        "fi": [
+          "suosittelijat",
+          "referenssit",
+          "suositukset"
+        ]
       }
     }
   ],
@@ -231,20 +361,111 @@
   ],
   "places": {
     "countries": [
-      "finland", "suomi", "sweden", "ruotsi", "norway", "norja", "denmark", "tanska", "iceland", "islanti",
-      "estonia", "viro", "latvia", "lithuania", "germany", "saksa", "netherlands", "alankomaat", "belgium",
-      "france", "ranska", "spain", "espanja", "portugal", "italy", "italia", "poland", "puola", "austria",
-      "switzerland", "ireland", "united kingdom", "uk", "britannia", "united states", "usa", "yhdysvallat",
-      "canada", "australia", "india"
+      "finland",
+      "suomi",
+      "sweden",
+      "ruotsi",
+      "norway",
+      "norja",
+      "denmark",
+      "tanska",
+      "iceland",
+      "islanti",
+      "estonia",
+      "viro",
+      "latvia",
+      "lithuania",
+      "germany",
+      "saksa",
+      "netherlands",
+      "alankomaat",
+      "belgium",
+      "france",
+      "ranska",
+      "spain",
+      "espanja",
+      "portugal",
+      "italy",
+      "italia",
+      "poland",
+      "puola",
+      "austria",
+      "switzerland",
+      "ireland",
+      "united kingdom",
+      "uk",
+      "britannia",
+      "united states",
+      "usa",
+      "yhdysvallat",
+      "canada",
+      "australia",
+      "india"
     ],
     "cities": [
-      "helsinki", "espoo", "tampere", "vantaa", "oulu", "turku", "jyväskylä", "kuopio", "lahti", "pori",
-      "kouvola", "joensuu", "lappeenranta", "hämeenlinna", "vaasa", "seinäjoki", "rovaniemi", "mikkeli",
-      "kotka", "salo", "porvoo", "kokkola", "hyvinkää", "lohja", "järvenpää", "rauma", "kajaani", "kerava",
-      "savonlinna", "kirkkonummi", "tuusula", "kangasala", "ylöjärvi", "raisio", "kaarina", "imatra",
-      "iisalmi", "mariehamn", "maarianhamina", "stockholm", "tukholma", "oslo", "copenhagen", "kööpenhamina",
-      "tallinn", "tallinna", "riga", "berlin", "munich", "hamburg", "amsterdam", "london", "lontoo", "dublin",
-      "paris", "pariisi", "madrid", "barcelona", "lisbon", "warsaw", "vienna", "zurich", "new york"
+      "helsinki",
+      "espoo",
+      "tampere",
+      "vantaa",
+      "oulu",
+      "turku",
+      "jyväskylä",
+      "kuopio",
+      "lahti",
+      "pori",
+      "kouvola",
+      "joensuu",
+      "lappeenranta",
+      "hämeenlinna",
+      "vaasa",
+      "seinäjoki",
+      "rovaniemi",
+      "mikkeli",
+      "kotka",
+      "salo",
+      "porvoo",
+      "kokkola",
+      "hyvinkää",
+      "lohja",
+      "järvenpää",
+      "rauma",
+      "kajaani",
+      "kerava",
+      "savonlinna",
+      "kirkkonummi",
+      "tuusula",
+      "kangasala",
+      "ylöjärvi",
+      "raisio",
+      "kaarina",
+      "imatra",
+      "iisalmi",
+      "mariehamn",
+      "maarianhamina",
+      "stockholm",
+      "tukholma",
+      "oslo",
+      "copenhagen",
+      "kööpenhamina",
+      "tallinn",
+      "tallinna",
+      "riga",
+      "berlin",
+      "munich",
+      "hamburg",
+      "amsterdam",
+      "london",
+      "lontoo",
+      "dublin",
+      "paris",
+      "pariisi",
+      "madrid",
+      "barcelona",
+      "lisbon",
+      "warsaw",
+      "vienna",
+      "zurich",
+      "new york"
     ]
   },
   "headingFeedback": {
@@ -282,7 +503,16 @@
     {
       "id": "date_of_birth",
       "severity": "warning",
-      "phrases": ["date of birth", "birth date", "birthdate", "born on", "d.o.b", "syntymäaika", "syntynyt", "syntymävuosi"],
+      "phrases": [
+        "date of birth",
+        "birth date",
+        "birthdate",
+        "born on",
+        "d.o.b",
+        "syntymäaika",
+        "syntynyt",
+        "syntymävuosi"
+      ],
       "feedback": {
         "en": {
           "title": "Leave out your date of birth",
@@ -299,7 +529,12 @@
     {
       "id": "marital_status",
       "severity": "suggestion",
-      "phrases": ["marital status", "family status", "siviilisääty", "perhesuhteet"],
+      "phrases": [
+        "marital status",
+        "family status",
+        "siviilisääty",
+        "perhesuhteet"
+      ],
       "feedback": {
         "en": {
           "title": "Leave out marital or family status",
@@ -317,9 +552,15 @@
       "id": "references_on_request",
       "severity": "suggestion",
       "phrases": [
-        "references available upon request", "references available on request", "references upon request",
-        "references on request", "referees available upon request", "referees available on request",
-        "suosittelijat pyydettäessä", "suosittelijoita pyydettäessä", "suositukset pyydettäessä"
+        "references available upon request",
+        "references available on request",
+        "references upon request",
+        "references on request",
+        "referees available upon request",
+        "referees available on request",
+        "suosittelijat pyydettäessä",
+        "suosittelijoita pyydettäessä",
+        "suositukset pyydettäessä"
       ],
       "feedback": {
         "en": {
@@ -331,6 +572,95 @@
           "title": "Poista \"suosittelijat pyydettäessä\"",
           "why": "Työnantaja olettaa, että annat suosittelijat pyydettäessä, joten rivi ei kerro mitään uutta ja vie tilaa taidoilta ja saavutuksilta.",
           "fix": "Poista rivi. Pidä valmiina erillinen lista 2–3 suosittelijasta yhteystietoineen (heidän luvallaan) ja lähetä se pyydettäessä."
+        }
+      }
+    }
+  ],
+  "contentChecks": [
+    {
+      "id": "experience_missing_dates",
+      "severity": "warning",
+      "feedback": {
+        "en": {
+          "title": "Add dates to this job",
+          "why": "ATS software calculates your years of experience from the dates of each job, and recruiters check them for gaps. A job without dates may count as zero experience.",
+          "fix": "Add the start and end month and year in one format, for example \"Jan 2022 – Mar 2024\", or \"Jan 2022 – Present\" for your current job."
+        },
+        "fi": {
+          "title": "Lisää työpaikalle ajanjakso",
+          "why": "ATS laskee kokemuksesi vuodet kunkin työpaikan ajanjaksosta, ja rekrytoija tarkistaa niistä mahdolliset aukot. Ilman ajanjaksoa työpaikka voi jäädä kokonaan laskematta.",
+          "fix": "Lisää alkamis- ja päättymiskuukausi ja -vuosi samassa muodossa kuin muualla, esim. \"01/2022 – 03/2024\" tai nykyiselle työlle \"01/2022 – nyt\"."
+        }
+      }
+    },
+    {
+      "id": "experience_missing_title",
+      "severity": "warning",
+      "feedback": {
+        "en": {
+          "title": "Add the job title and employer",
+          "why": "Recruiters read job titles first, and ATS searches match them against the role they are hiring for. An entry without a title or employer is hard to read and easy to skip.",
+          "fix": "Start the entry with your job title and the employer's name, for example \"Software Engineer, Acme Oy\"."
+        },
+        "fi": {
+          "title": "Lisää tehtävänimike ja työnantaja",
+          "why": "Rekrytoija lukee ensimmäisenä tehtävänimikkeet, ja ATS-haut vertaavat niitä haettavaan tehtävään. Ilman nimikettä tai työnantajaa merkintä on vaikea lukea ja helppo ohittaa.",
+          "fix": "Aloita merkintä tehtävänimikkeellä ja työnantajan nimellä, esim. \"Ohjelmistokehittäjä, Esimerkki Oy\"."
+        }
+      }
+    },
+    {
+      "id": "experience_no_highlights",
+      "severity": "suggestion",
+      "feedback": {
+        "en": {
+          "title": "Describe what you did in this job",
+          "why": "A title alone doesn't show what you achieved, and the bullet points are where most of the job's keywords come from.",
+          "fix": "Add 2–4 bullet points on what you did and achieved, starting with a verb (\"Built…\", \"Led…\", \"Reduced…\"), with numbers where you have them."
+        },
+        "fi": {
+          "title": "Kerro, mitä teit tässä työssä",
+          "why": "Pelkkä nimike ei kerro, mitä sait aikaan, ja suurin osa tehtävän hakusanoista tulee kuvauksesta.",
+          "fix": "Lisää 2–4 kohtaa siitä, mitä teit ja mitä sait aikaan, verbillä alkaen (\"Rakensin…\", \"Johdin…\", \"Vähensin…\"), ja numeroilla, jos niitä on."
+        }
+      }
+    },
+    {
+      "id": "first_person",
+      "severity": "suggestion",
+      "phrases": [
+        "i",
+        "me",
+        "my",
+        "mine",
+        "myself"
+      ],
+      "feedback": {
+        "en": {
+          "title": "Leave out \"I\" and \"my\" in bullet points",
+          "why": "CV bullet points are conventionally written without first-person pronouns: \"Led a team of five\" reads tighter than \"I led a team of five\" and leaves room for results.",
+          "fix": "Start the bullet with the verb and drop \"I\", \"me\" and \"my\"."
+        },
+        "fi": {
+          "title": "Jätä \"I\"- ja \"my\"-sanat pois kohdista",
+          "why": "Englanninkielisen CV:n kohdat kirjoitetaan yleensä ilman minä-muotoa: \"Led a team of five\" on tiiviimpi kuin \"I led a team of five\" ja jättää tilaa tuloksille.",
+          "fix": "Aloita kohta verbillä ja jätä pois \"I\", \"me\" ja \"my\"."
+        }
+      }
+    },
+    {
+      "id": "education_missing_dates",
+      "severity": "suggestion",
+      "feedback": {
+        "en": {
+          "title": "Add the year to this education",
+          "why": "Recruiters and ATS filters use the graduation year to see how current a qualification is and to place it on your timeline.",
+          "fix": "Add the year you graduated, or the start and end years, for example \"2016 – 2020\". If you are still studying, write the expected year."
+        },
+        "fi": {
+          "title": "Lisää koulutukselle vuosi",
+          "why": "Rekrytoijat ja ATS-rajaukset käyttävät valmistumisvuotta nähdäkseen, kuinka tuore tutkinto on, ja sijoittaakseen sen aikajanallesi.",
+          "fix": "Lisää valmistumisvuosi tai aloitus- ja päättymisvuosi, esim. \"2016 – 2020\". Jos opinnot ovat kesken, kirjoita arvioitu valmistumisvuosi."
         }
       }
     }

@@ -1,0 +1,619 @@
+//! The contents of a CV as structured data, and how they are checked.
+//!
+//! [`CvContent`] is what an LLM fills in from the CV's text (see
+//! [`extract_content`](super::extract_content)). The model is told to copy
+//! values exactly, but its word is not trusted: [`verify`] keeps a value
+//! only if its words appear, in order, in the CV's own text, and removes
+//! anything else, reporting it in [`RemovedValue`]s. What remains is
+//! therefore never invented.
+//!
+//! [`check`] then runs the ruleset's content checks (job entries without
+//! dates or titles, bullet points in the first person, ...) on what was
+//! kept.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::ruleset::{ContentCheckRule, Ruleset};
+use super::{Language, SectionError, Severity};
+use crate::util::text::contains_phrase;
+
+/// Ids of the content checks the code runs; a test checks each is in the
+/// ruleset.
+#[cfg(test)]
+pub(super) const CHECK_IDS: [&str; 5] = [
+    "experience_missing_dates",
+    "experience_missing_title",
+    "experience_no_highlights",
+    "first_person",
+    "education_missing_dates",
+];
+
+/// Everything in a CV, as written in it. A field is empty (`null` or `[]`)
+/// when the CV does not contain it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CvContent {
+    /// The person's full name.
+    pub name: Option<String>,
+    /// The job title or tagline under the name, e.g. "Backend Developer".
+    pub headline: Option<String>,
+    pub contact: ContactDetails,
+    /// The summary or profile paragraph, exactly as written.
+    pub summary: Option<String>,
+    /// Jobs, internships and other work, in the order the CV lists them.
+    pub experience: Vec<ExperienceEntry>,
+    /// Degrees, schools and other education, in the order the CV lists them.
+    pub education: Vec<EducationEntry>,
+    /// Each skill, tool or technology listed, one per item, as written.
+    pub skills: Vec<String>,
+    pub languages: Vec<LanguageSkill>,
+    pub certifications: Vec<Certification>,
+    pub projects: Vec<Project>,
+    /// Any other section (awards, volunteering, interests, ...), with its
+    /// heading and items as written.
+    pub other_sections: Vec<OtherSection>,
+}
+
+/// The person's own contact details (not their referees').
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ContactDetails {
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    /// City, region or country, as written.
+    pub location: Option<String>,
+    /// The LinkedIn address, as written.
+    pub linkedin: Option<String>,
+    /// Other web addresses: portfolio, GitHub, personal site.
+    pub websites: Vec<String>,
+}
+
+/// One job or other work entry.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ExperienceEntry {
+    /// The job title or role.
+    pub title: Option<String>,
+    /// The employer or organization.
+    pub employer: Option<String>,
+    pub location: Option<String>,
+    /// When it started, exactly as written (e.g. "Jan 2022", "01/2022").
+    pub start: Option<String>,
+    /// When it ended, exactly as written (e.g. "Mar 2024", "Present").
+    pub end: Option<String>,
+    /// The bullet points or description lines, each as written.
+    pub highlights: Vec<String>,
+}
+
+/// One degree, school or course of study.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EducationEntry {
+    /// The degree, qualification or programme.
+    pub qualification: Option<String>,
+    /// The school, university or institution.
+    pub institution: Option<String>,
+    pub location: Option<String>,
+    /// When it started, exactly as written.
+    pub start: Option<String>,
+    /// When it ended or is expected to end, exactly as written.
+    pub end: Option<String>,
+    /// Further lines: major, thesis, grades, ...
+    pub details: Vec<String>,
+}
+
+/// A language and how well the person knows it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LanguageSkill {
+    pub language: Option<String>,
+    /// The level as written, e.g. "native", "C1", "erinomainen".
+    pub level: Option<String>,
+}
+
+/// A certificate, licence or course.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Certification {
+    pub name: Option<String>,
+    pub issuer: Option<String>,
+    /// When it was earned, exactly as written.
+    pub date: Option<String>,
+}
+
+/// A project.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Project {
+    pub name: Option<String>,
+    /// A web address for the project, as written.
+    pub link: Option<String>,
+    /// The description lines or bullet points, each as written.
+    pub highlights: Vec<String>,
+}
+
+/// A section that fits none of the other fields.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OtherSection {
+    pub heading: Option<String>,
+    pub items: Vec<String>,
+}
+
+/// A value the model returned that is not in the CV, so it was removed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemovedValue {
+    /// Where it was, e.g. `experience[0].highlights[2]`.
+    pub path: String,
+    pub value: String,
+}
+
+/// A finding about the extracted contents, with feedback.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentFinding {
+    /// Stable id, e.g. `content.experience_missing_dates`.
+    pub rule_id: String,
+    pub severity: Severity,
+    /// What it is about, e.g. `experience[1]` or
+    /// `experience[0].highlights[2]`.
+    pub path: String,
+    /// A short label for the item, from the CV (e.g. the job title).
+    pub subject: Option<String>,
+    pub title: String,
+    pub why: String,
+    pub fix: String,
+}
+
+/// The CV's text, normalized for looking up values in it.
+pub(super) struct SourceText {
+    /// Lowercase words separated by single spaces, with a space at each end.
+    words: String,
+}
+
+impl SourceText {
+    /// Builds the lookup text from the CV's lines, in reading order. A line
+    /// ending in a hyphen is joined to the next ("develop-" + "ment").
+    pub fn new<'a>(lines: impl IntoIterator<Item = &'a str>) -> Self {
+        let mut joined = String::new();
+        for line in lines {
+            let line = line.trim();
+            match joined.strip_suffix('-') {
+                Some(stem) if line.starts_with(char::is_lowercase) => {
+                    joined.truncate(stem.len());
+                }
+                _ => joined.push(' '),
+            }
+            joined.push_str(line);
+        }
+        Self {
+            words: format!(" {} ", words(&joined)),
+        }
+    }
+
+    /// Whether every word of `value` appears in the CV, in the same order
+    /// and next to each other. Case, punctuation, bullets and line breaks
+    /// are ignored; a value without any letters or digits never matches.
+    pub fn contains(&self, value: &str) -> bool {
+        let value = words(value);
+        !value.is_empty() && self.words.contains(&format!(" {value} "))
+    }
+}
+
+/// The words (runs of letters and digits) of `text`, lowercase, joined by
+/// single spaces.
+fn words(text: &str) -> String {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Removes every value that is not in `source`, and every entry left with
+/// nothing in it. Returns what was removed.
+pub(super) fn verify(content: &mut CvContent, source: &SourceText) -> Vec<RemovedValue> {
+    let mut check = Verifier {
+        source,
+        removed: Vec::new(),
+    };
+    check.one(&mut content.name, "name");
+    check.one(&mut content.headline, "headline");
+    let contact = &mut content.contact;
+    check.one(&mut contact.email, "contact.email");
+    check.one(&mut contact.phone, "contact.phone");
+    check.one(&mut contact.location, "contact.location");
+    check.one(&mut contact.linkedin, "contact.linkedin");
+    check.list(&mut contact.websites, "contact.websites");
+    check.one(&mut content.summary, "summary");
+
+    check.entries(
+        &mut content.experience,
+        "experience",
+        |check, entry, path| {
+            check.one(&mut entry.title, &format!("{path}.title"));
+            check.one(&mut entry.employer, &format!("{path}.employer"));
+            check.one(&mut entry.location, &format!("{path}.location"));
+            check.one(&mut entry.start, &format!("{path}.start"));
+            check.one(&mut entry.end, &format!("{path}.end"));
+            check.list(&mut entry.highlights, &format!("{path}.highlights"));
+            entry.title.is_some() || entry.employer.is_some() || !entry.highlights.is_empty()
+        },
+    );
+    check.entries(&mut content.education, "education", |check, entry, path| {
+        check.one(&mut entry.qualification, &format!("{path}.qualification"));
+        check.one(&mut entry.institution, &format!("{path}.institution"));
+        check.one(&mut entry.location, &format!("{path}.location"));
+        check.one(&mut entry.start, &format!("{path}.start"));
+        check.one(&mut entry.end, &format!("{path}.end"));
+        check.list(&mut entry.details, &format!("{path}.details"));
+        entry.qualification.is_some() || entry.institution.is_some()
+    });
+    check.list(&mut content.skills, "skills");
+    check.entries(&mut content.languages, "languages", |check, entry, path| {
+        check.one(&mut entry.language, &format!("{path}.language"));
+        check.one(&mut entry.level, &format!("{path}.level"));
+        entry.language.is_some()
+    });
+    check.entries(
+        &mut content.certifications,
+        "certifications",
+        |check, entry, path| {
+            check.one(&mut entry.name, &format!("{path}.name"));
+            check.one(&mut entry.issuer, &format!("{path}.issuer"));
+            check.one(&mut entry.date, &format!("{path}.date"));
+            entry.name.is_some()
+        },
+    );
+    check.entries(&mut content.projects, "projects", |check, entry, path| {
+        check.one(&mut entry.name, &format!("{path}.name"));
+        check.one(&mut entry.link, &format!("{path}.link"));
+        check.list(&mut entry.highlights, &format!("{path}.highlights"));
+        entry.name.is_some() || !entry.highlights.is_empty()
+    });
+    check.entries(
+        &mut content.other_sections,
+        "otherSections",
+        |check, entry, path| {
+            check.one(&mut entry.heading, &format!("{path}.heading"));
+            check.list(&mut entry.items, &format!("{path}.items"));
+            !entry.items.is_empty()
+        },
+    );
+    check.removed
+}
+
+struct Verifier<'a> {
+    source: &'a SourceText,
+    removed: Vec<RemovedValue>,
+}
+
+impl Verifier<'_> {
+    /// Keeps `value` only if it is in the CV. Blank values are dropped
+    /// silently.
+    fn one(&mut self, value: &mut Option<String>, path: &str) {
+        let Some(text) = value.take() else {
+            return;
+        };
+        let text = text.trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        if self.source.contains(&text) {
+            *value = Some(text);
+        } else {
+            self.removed.push(RemovedValue {
+                path: path.to_string(),
+                value: text,
+            });
+        }
+    }
+
+    /// Keeps the items of `values` that are in the CV.
+    fn list(&mut self, values: &mut Vec<String>, path: &str) {
+        let items = std::mem::take(values);
+        for (index, item) in items.into_iter().enumerate() {
+            let mut slot = Some(item);
+            self.one(&mut slot, &format!("{path}[{index}]"));
+            values.extend(slot);
+        }
+    }
+
+    /// Verifies each entry with `verify_entry`, which returns whether the
+    /// entry still has enough in it to keep. Paths use the entry's index
+    /// in the model's reply.
+    fn entries<T>(
+        &mut self,
+        entries: &mut Vec<T>,
+        path: &str,
+        mut verify_entry: impl FnMut(&mut Self, &mut T, &str) -> bool,
+    ) {
+        let items = std::mem::take(entries);
+        for (index, mut entry) in items.into_iter().enumerate() {
+            if verify_entry(self, &mut entry, &format!("{path}[{index}]")) {
+                entries.push(entry);
+            }
+        }
+    }
+}
+
+/// Runs the ruleset's content checks on verified contents, with feedback in
+/// `language`. Paths use the positions in the verified contents.
+pub(super) fn check(
+    content: &CvContent,
+    rules: &Ruleset,
+    language: Language,
+) -> Result<Vec<ContentFinding>, SectionError> {
+    let rule = |id: &str| {
+        rules
+            .content_check(id)
+            .ok_or_else(|| SectionError::InvalidRuleset(format!("no content check `{id}`")))
+    };
+    let mut findings = Vec::new();
+
+    for (index, job) in content.experience.iter().enumerate() {
+        let path = format!("experience[{index}]");
+        let subject = job.title.clone().or_else(|| job.employer.clone());
+        if job.start.is_none() && job.end.is_none() {
+            findings.push(finding(
+                rule("experience_missing_dates")?,
+                &path,
+                subject.clone(),
+                language,
+            )?);
+        }
+        if job.title.is_none() || job.employer.is_none() {
+            findings.push(finding(
+                rule("experience_missing_title")?,
+                &path,
+                subject.clone(),
+                language,
+            )?);
+        }
+        if job.highlights.is_empty() {
+            findings.push(finding(
+                rule("experience_no_highlights")?,
+                &path,
+                subject.clone(),
+                language,
+            )?);
+        }
+        let first_person = rule("first_person")?;
+        for (line, highlight) in job.highlights.iter().enumerate() {
+            if first_person
+                .phrases
+                .iter()
+                .any(|phrase| contains_phrase(highlight, phrase))
+            {
+                findings.push(finding(
+                    first_person,
+                    &format!("{path}.highlights[{line}]"),
+                    Some(highlight.clone()),
+                    language,
+                )?);
+            }
+        }
+    }
+    for (index, school) in content.education.iter().enumerate() {
+        if school.start.is_none() && school.end.is_none() {
+            let subject = school
+                .qualification
+                .clone()
+                .or_else(|| school.institution.clone());
+            findings.push(finding(
+                rule("education_missing_dates")?,
+                &format!("education[{index}]"),
+                subject,
+                language,
+            )?);
+        }
+    }
+
+    // Stable: equal severities keep the CV's order.
+    findings.sort_by_key(|f| f.severity);
+    Ok(findings)
+}
+
+fn finding(
+    rule: &ContentCheckRule,
+    path: &str,
+    subject: Option<String>,
+    language: Language,
+) -> Result<ContentFinding, SectionError> {
+    let text = rule.feedback.text(language).ok_or_else(|| {
+        SectionError::InvalidRuleset(format!("{} has no {language:?} feedback", rule.id))
+    })?;
+    Ok(ContentFinding {
+        rule_id: format!("content.{}", rule.id),
+        severity: rule.severity,
+        path: path.to_string(),
+        subject,
+        title: text.title.clone(),
+        why: text.why.clone(),
+        fix: text.fix.clone(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CV: &[&str] = &[
+        "Jane Example",
+        "jane@example.com | +358 40 123 4567 | Helsinki",
+        "WORK EXPERIENCE",
+        "Senior Engineer, Acme Oy",
+        "Jan 2022 – Present",
+        "• Rewrote the reporting jobs, cutting run time",
+        "from 4 hours to 20 minutes.",
+        "• I led the develop-",
+        "ment of the billing service.",
+        "Engineer, Example Ltd",
+        "EDUCATION",
+        "MSc Computer Science, University of Helsinki",
+        "SKILLS",
+        "Rust · PostgreSQL · Kubernetes",
+    ];
+
+    fn source() -> SourceText {
+        SourceText::new(CV.iter().copied())
+    }
+
+    fn rules() -> &'static Ruleset {
+        super::super::ruleset::rules().expect("ruleset loads")
+    }
+
+    #[test]
+    fn finds_values_across_lines_and_punctuation() {
+        let source = source();
+
+        assert!(source.contains("Jane Example"));
+        assert!(source.contains("JANE@EXAMPLE.COM"));
+        assert!(source.contains("+358 40 123 4567"));
+        assert!(source.contains("Jan 2022 - Present"));
+        assert!(
+            source.contains(
+                "Rewrote the reporting jobs, cutting run time from 4 hours to 20 minutes."
+            )
+        );
+        assert!(source.contains("I led the development of the billing service."));
+        assert!(source.contains("PostgreSQL"));
+    }
+
+    #[test]
+    fn does_not_find_what_is_not_there() {
+        let source = source();
+
+        assert!(!source.contains("Python"));
+        assert!(!source.contains("Senior Engineer, Google"));
+        // Words in a different order are a different claim.
+        assert!(!source.contains("Acme Oy Senior Engineer"));
+        // Rewording is not allowed either.
+        assert!(!source.contains("Rewrote reporting jobs"));
+        assert!(!source.contains("Hel"));
+        assert!(!source.contains(" – "));
+        assert!(!source.contains(""));
+    }
+
+    #[test]
+    fn verify_removes_invented_values_and_empty_entries() {
+        let mut content = CvContent {
+            name: Some("Jane Example".into()),
+            headline: Some("Rust expert".into()),
+            contact: ContactDetails {
+                email: Some("jane@example.com".into()),
+                linkedin: Some("linkedin.com/in/jane".into()),
+                ..ContactDetails::default()
+            },
+            experience: vec![
+                ExperienceEntry {
+                    title: Some("Senior Engineer".into()),
+                    employer: Some("Acme Oy".into()),
+                    start: Some("Jan 2022".into()),
+                    end: Some("Present".into()),
+                    highlights: vec![
+                        "Rewrote the reporting jobs, cutting run time from 4 hours to 20 minutes."
+                            .into(),
+                        "Increased revenue by 40%.".into(),
+                    ],
+                    ..ExperienceEntry::default()
+                },
+                ExperienceEntry {
+                    title: Some("CTO".into()),
+                    employer: Some("Invented Inc".into()),
+                    ..ExperienceEntry::default()
+                },
+            ],
+            skills: vec!["Rust".into(), "Go".into(), "  ".into()],
+            ..CvContent::default()
+        };
+
+        let removed = verify(&mut content, &source());
+
+        let paths: Vec<&str> = removed.iter().map(|r| r.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                "headline",
+                "contact.linkedin",
+                "experience[0].highlights[1]",
+                "experience[1].title",
+                "experience[1].employer",
+                "skills[1]",
+            ]
+        );
+        assert_eq!(content.name.as_deref(), Some("Jane Example"));
+        assert_eq!(content.headline, None);
+        assert_eq!(content.contact.linkedin, None);
+        assert_eq!(content.experience.len(), 1);
+        assert_eq!(content.experience[0].highlights.len(), 1);
+        assert_eq!(content.skills, ["Rust"]);
+    }
+
+    #[test]
+    fn checks_entries_and_bullet_points() {
+        let content = CvContent {
+            experience: vec![
+                ExperienceEntry {
+                    title: Some("Senior Engineer".into()),
+                    employer: Some("Acme Oy".into()),
+                    start: Some("Jan 2022".into()),
+                    highlights: vec!["I led the development of the billing service.".into()],
+                    ..ExperienceEntry::default()
+                },
+                ExperienceEntry {
+                    title: Some("Engineer".into()),
+                    ..ExperienceEntry::default()
+                },
+            ],
+            education: vec![EducationEntry {
+                qualification: Some("MSc Computer Science".into()),
+                ..EducationEntry::default()
+            }],
+            ..CvContent::default()
+        };
+
+        let findings = check(&content, rules(), Language::En).expect("checks");
+
+        let summary: Vec<(&str, &str)> = findings
+            .iter()
+            .map(|f| (f.rule_id.as_str(), f.path.as_str()))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("content.experience_missing_dates", "experience[1]"),
+                ("content.experience_missing_title", "experience[1]"),
+                ("content.first_person", "experience[0].highlights[0]"),
+                ("content.experience_no_highlights", "experience[1]"),
+                ("content.education_missing_dates", "education[0]"),
+            ]
+        );
+        assert_eq!(findings[0].subject.as_deref(), Some("Engineer"));
+        assert_eq!(findings[0].severity, Severity::Warning);
+        assert_eq!(findings[0].title, "Add dates to this job");
+    }
+
+    #[test]
+    fn a_complete_entry_has_no_findings() {
+        let content = CvContent {
+            experience: vec![ExperienceEntry {
+                title: Some("Senior Engineer".into()),
+                employer: Some("Acme Oy".into()),
+                start: Some("Jan 2022".into()),
+                end: Some("Present".into()),
+                highlights: vec!["Rewrote the reporting jobs.".into()],
+                ..ExperienceEntry::default()
+            }],
+            ..CvContent::default()
+        };
+
+        assert!(
+            check(&content, rules(), Language::Fi)
+                .expect("checks")
+                .is_empty()
+        );
+    }
+}

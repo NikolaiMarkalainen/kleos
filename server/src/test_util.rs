@@ -7,7 +7,7 @@ use axum::response::Response;
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
-use crate::{DEFAULT_ALLOWED_ORIGINS, router};
+use crate::{AppState, DEFAULT_ALLOWED_ORIGINS, router, router_with};
 
 /// Multipart boundary used by [`multipart_body`].
 pub(crate) const BOUNDARY: &str = "cv-test-boundary";
@@ -44,6 +44,25 @@ pub(crate) async fn post_upload(body: Vec<u8>) -> (StatusCode, serde_json::Value
 
 /// Posts a multipart body to `path`; returns status and JSON body.
 pub(crate) async fn post_upload_to(path: &str, body: Vec<u8>) -> (StatusCode, serde_json::Value) {
+    post_upload_with(AppState::without_ai(), path, body).await
+}
+
+/// The `Access-Control-Allow-Origin` value of a response, if any.
+pub(crate) fn allow_origin(response: &Response) -> Option<&str> {
+    response
+        .headers()
+        .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+        .and_then(|value| value.to_str().ok())
+}
+
+/// Posts a multipart body to `path` on a router with `state`; returns status
+/// and JSON body.
+pub(crate) async fn post_upload_with(
+    state: AppState,
+    path: &str,
+    body: Vec<u8>,
+) -> (StatusCode, serde_json::Value) {
+    let app = router_with(DEFAULT_ALLOWED_ORIGINS, state).expect("default origins are valid");
     let request = Request::post(path)
         .header(
             header::CONTENT_TYPE,
@@ -51,7 +70,7 @@ pub(crate) async fn post_upload_to(path: &str, body: Vec<u8>) -> (StatusCode, se
         )
         .body(Body::from(body))
         .expect("request builds");
-    let response = send(request).await;
+    let response = app.oneshot(request).await.expect("router responds");
     let status = response.status();
     let bytes = response
         .into_body()
@@ -61,12 +80,4 @@ pub(crate) async fn post_upload_to(path: &str, body: Vec<u8>) -> (StatusCode, se
         .to_bytes();
     let json = serde_json::from_slice(&bytes).expect("response is JSON");
     (status, json)
-}
-
-/// The `Access-Control-Allow-Origin` value of a response, if any.
-pub(crate) fn allow_origin(response: &Response) -> Option<&str> {
-    response
-        .headers()
-        .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-        .and_then(|value| value.to_str().ok())
 }

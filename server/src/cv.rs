@@ -28,7 +28,7 @@ pub(crate) struct SectionsQuery {
 }
 
 impl SectionsQuery {
-    fn language(&self) -> Result<Language, ApiError> {
+    pub(crate) fn language(&self) -> Result<Language, ApiError> {
         match self.lang.as_deref() {
             None | Some("en") => Ok(Language::En),
             Some("fi") => Ok(Language::Fi),

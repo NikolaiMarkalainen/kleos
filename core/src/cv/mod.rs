@@ -24,7 +24,15 @@
 //! This is plain text matching, no AI: every line stays exactly as it is in
 //! the PDF, with its page and position.
 
+mod content;
+mod extract;
 mod ruleset;
+
+pub use content::{
+    Certification, ContactDetails, ContentFinding, CvContent, EducationEntry, ExperienceEntry,
+    LanguageSkill, OtherSection, Project, RemovedValue,
+};
+pub use extract::{ExtractError, Extraction, MAX_CV_CHARS, extract_content};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;

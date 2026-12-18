@@ -90,6 +90,16 @@ pub(super) struct UnwantedRule {
     pub feedback: Feedback,
 }
 
+/// A check on the contents extracted from a CV.
+#[derive(Debug)]
+pub(super) struct ContentCheckRule {
+    pub id: String,
+    pub severity: Severity,
+    /// Whole-word phrases the check looks for, if it is phrase-based.
+    pub phrases: Vec<String>,
+    pub feedback: Feedback,
+}
+
 /// The parsed ruleset.
 #[derive(Debug)]
 pub(super) struct Ruleset {
@@ -104,12 +114,18 @@ pub(super) struct Ruleset {
     /// Feedback for a heading ATS software may not recognize.
     pub non_standard_heading: Feedback,
     pub unwanted: Vec<UnwantedRule>,
+    pub content_checks: Vec<ContentCheckRule>,
 }
 
 impl Ruleset {
     /// The section a heading names, if it is a known heading.
     pub fn kind_of(&self, heading: &str) -> Option<SectionKind> {
         self.by_heading.get(&normalize_heading(heading)).copied()
+    }
+
+    /// The content check with this id.
+    pub fn content_check(&self, id: &str) -> Option<&ContentCheckRule> {
+        self.content_checks.iter().find(|c| c.id == id)
     }
 }
 
@@ -125,6 +141,17 @@ struct RulesetFile {
     places: Places,
     heading_feedback: HeadingFeedback,
     unwanted_content: Vec<UnwantedEntry>,
+    content_checks: Vec<ContentCheckEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContentCheckEntry {
+    id: String,
+    severity: Severity,
+    #[serde(default)]
+    phrases: Vec<String>,
+    feedback: Feedback,
 }
 
 #[derive(Debug, Deserialize)]
@@ -296,6 +323,25 @@ fn parse_rules(json: &str) -> Result<Ruleset, String> {
         });
     }
 
+    let mut content_checks = Vec::new();
+    for entry in file.content_checks {
+        if !ids.insert(entry.id.clone()) {
+            return Err(format!("check `{}` is listed twice", entry.id));
+        }
+        if entry.phrases.iter().any(|p| p.trim().is_empty()) {
+            return Err(format!("content check `{}` has an empty phrase", entry.id));
+        }
+        entry
+            .feedback
+            .check(&format!("content check `{}`", entry.id))?;
+        content_checks.push(ContentCheckRule {
+            id: entry.id,
+            severity: entry.severity,
+            phrases: entry.phrases,
+            feedback: entry.feedback,
+        });
+    }
+
     Ok(Ruleset {
         version: file.version,
         by_heading,
@@ -304,6 +350,7 @@ fn parse_rules(json: &str) -> Result<Ruleset, String> {
         places,
         non_standard_heading,
         unwanted,
+        content_checks,
     })
 }
 
@@ -321,7 +368,7 @@ mod tests {
                 "sections": [{sections}], "contactFields": [{contact}],
                 "places": {{ "countries": ["finland"], "cities": [] }},
                 "headingFeedback": {{ "nonStandard": {feedback} }},
-                "unwantedContent": [{unwanted}] }}"#
+                "unwantedContent": [{unwanted}], "contentChecks": [] }}"#
         )
     }
 
@@ -337,7 +384,10 @@ mod tests {
     fn built_in_ruleset_is_valid() {
         let rules = rules().expect("ruleset loads");
 
-        assert!(rules.version >= 3);
+        assert!(rules.version >= 4);
+        for id in super::super::content::CHECK_IDS {
+            assert!(rules.content_check(id).is_some(), "missing check {id}");
+        }
         assert_eq!(
             rules.kind_of("WORK EXPERIENCE"),
             Some(SectionKind::Experience)

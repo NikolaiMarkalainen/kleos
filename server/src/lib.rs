@@ -7,36 +7,62 @@
 //! Endpoints:
 //! - `POST /api/pdf/parse`: see [`pdf`].
 //! - `POST /api/cv/sections`: see [`cv`].
+//! - `POST /api/cv/extract`: see [`extract`] (AI; limited per IP address).
 
 pub mod cors;
 pub mod cv;
 pub mod error;
+pub mod extract;
 pub mod pdf;
+pub mod rate_limit;
+pub mod state;
 
 #[cfg(test)]
 mod test_util;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
+use axum::middleware;
 use axum::routing::post;
 
 pub use cors::{DEFAULT_ALLOWED_ORIGINS, InvalidOrigin, split_origin_list};
 pub use error::{ErrorBody, ErrorDetail};
+pub use state::{AppState, DEFAULT_AI_REQUESTS_PER_HOUR};
 
 /// Largest accepted request body. CVs are small; this leaves room for
 /// embedded fonts.
 pub const MAX_UPLOAD_BYTES: usize = 10 * 1024 * 1024;
 
-/// Builds the API router; browsers may call it from `allowed_origins`.
+/// Builds the API router without AI; browsers may call it from
+/// `allowed_origins`.
 ///
 /// # Errors
 /// Returns [`InvalidOrigin`] for the first origin that is not of the form
 /// `scheme://host[:port]` (no path, no trailing slash, no wildcard).
 pub fn router<S: AsRef<str>>(allowed_origins: &[S]) -> Result<Router, InvalidOrigin> {
+    router_with(allowed_origins, AppState::without_ai())
+}
+
+/// Builds the API router with `state` (the AI provider and its limit).
+///
+/// # Errors
+/// As [`router`].
+pub fn router_with<S: AsRef<str>>(
+    allowed_origins: &[S],
+    state: AppState,
+) -> Result<Router, InvalidOrigin> {
     let cors = cors::layer(allowed_origins)?;
+    let ai = Router::new()
+        .route("/api/cv/extract", post(extract::extract_upload))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            rate_limit::limit,
+        ));
     Ok(Router::new()
         .route("/api/pdf/parse", post(pdf::parse_upload))
         .route("/api/cv/sections", post(cv::sections_upload))
+        .merge(ai)
+        .with_state(state)
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES))
         .layer(cors))
 }

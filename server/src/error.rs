@@ -5,6 +5,7 @@ use axum::extract::multipart::MultipartError;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use cv_core::PdfParseError;
+use cv_core::llm::LlmError;
 use serde::{Deserialize, Serialize};
 
 use crate::pdf::FILE_FIELD;
@@ -33,6 +34,16 @@ pub(crate) enum ApiError {
     UnsupportedLanguage,
     BadUpload(MultipartError),
     Pdf(PdfParseError),
+    /// The CV has no text to send to the AI.
+    NoText,
+    /// The CV has more text than the AI request allows.
+    CvTooLong,
+    /// No AI provider is configured.
+    AiUnavailable,
+    /// Too many AI requests from this address.
+    RateLimited,
+    /// The AI request failed.
+    Ai(LlmError),
     Internal,
 }
 
@@ -73,6 +84,37 @@ impl IntoResponse for ApiError {
                 };
                 (status, error.code(), error.to_string())
             }
+            Self::NoText => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "no_text",
+                "the PDF has no text to read".to_string(),
+            ),
+            Self::CvTooLong => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "cv_too_long",
+                "the PDF has more text than a CV should".to_string(),
+            ),
+            Self::AiUnavailable => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "ai_unavailable",
+                "AI features are not available right now".to_string(),
+            ),
+            Self::RateLimited => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "rate_limited",
+                "too many AI requests, try again later".to_string(),
+            ),
+            Self::Ai(LlmError::Busy) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "ai_busy",
+                "the AI service is busy, try again in a moment".to_string(),
+            ),
+            // Details stay on the server: they are not the user's to fix.
+            Self::Ai(_) => (
+                StatusCode::BAD_GATEWAY,
+                "ai_failed",
+                "the AI could not read this CV, try again later".to_string(),
+            ),
             Self::Internal => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "internal_error",
