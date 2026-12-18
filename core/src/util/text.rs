@@ -41,9 +41,52 @@ pub(crate) fn normalize_heading(text: &str) -> String {
     }
 }
 
+/// Whether `text` contains `phrase` as whole words, ignoring case and
+/// collapsing runs of whitespace: "Date  of birth:" contains "date of
+/// birth", but "Reborn" does not contain "born".
+pub(crate) fn contains_phrase(text: &str, phrase: &str) -> bool {
+    let text = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    let phrase = phrase
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    if phrase.is_empty() {
+        return false;
+    }
+    let is_word_char = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    text.match_indices(&phrase).any(|(start, found)| {
+        let before = text[..start].chars().next_back();
+        let after = text[start + found.len()..].chars().next();
+        let first = phrase.chars().next();
+        let last = phrase.chars().next_back();
+        // A boundary is only needed where the phrase itself starts or ends
+        // with a letter or digit ("d.o.b" may be followed by ":").
+        (!is_word_char(first) || !is_word_char(before))
+            && (!is_word_char(last) || !is_word_char(after))
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{normalize_extracted_text, normalize_heading};
+    use super::{contains_phrase, normalize_extracted_text, normalize_heading};
+
+    #[test]
+    fn matches_whole_phrases_only() {
+        assert!(contains_phrase("Date  of Birth: 1.1.1990", "date of birth"));
+        assert!(contains_phrase("Syntymäaika 1.1.1990", "syntymäaika"));
+        assert!(contains_phrase("D.O.B: 1990", "d.o.b"));
+        assert!(contains_phrase("Helsinki, Finland", "finland"));
+        assert!(contains_phrase("Lives in New York", "new york"));
+        assert!(!contains_phrase("Reborn", "born"));
+        assert!(!contains_phrase("UKKO Oy", "uk"));
+        assert!(!contains_phrase("Helsinkiläinen", "helsinki"));
+        assert!(!contains_phrase("anything", ""));
+    }
 
     #[test]
     fn normalizes_headings() {

@@ -12,8 +12,9 @@ pub mod test_support;
 mod util;
 
 pub use cv::{
-    CvSections, Section, SectionBlock, SectionError, SectionKind, SectionSuggestion, SourceLine,
-    split_sections,
+    Checklist, ContactField, ContactFieldCheck, CvSections, Importance, Language, Section,
+    SectionBlock, SectionCheck, SectionError, SectionKind, Severity, SourceLine, Suggestion,
+    SuggestionAction, split_sections,
 };
 pub use pdf::{
     BoundingBox, ParsedPdf, PdfOptions, PdfPage, PdfParseError, TextBlock, TextLine, parse_pdf,

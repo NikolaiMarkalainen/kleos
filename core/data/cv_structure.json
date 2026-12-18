@@ -1,0 +1,338 @@
+{
+  "version": 3,
+  "description": "What a CV is expected to contain, what it should leave out, and the feedback shown for each. `sections`: standard section headings that ATS software recognizes (matched case-insensitively after trimming punctuation) and how important each section is. `contactFields`: contact details looked for in the CV (not in the references section). `places`: cities and countries that count as a location when they appear in the CV's header or contact section. `unwantedContent`: things a CV should not contain. Importance: a missing `required` item is a critical finding, a missing `recommended` one a warning; `optional` items are only reported in the checklist and need no feedback. Every feedback has English (`en`) and Finnish (`fi`) text; `{heading}` is replaced with the heading found.",
+  "sections": [
+    {
+      "kind": "summary",
+      "importance": "recommended",
+      "headings": {
+        "en": ["summary", "profile", "professional summary", "about me", "about", "personal profile", "career summary", "objective", "career objective"],
+        "fi": ["kuvaus", "profiili", "tiivistelmä", "esittely", "minusta", "henkilökuvaus", "yhteenveto", "tavoite"]
+      },
+      "feedback": {
+        "en": {
+          "title": "Add a short summary",
+          "why": "Recruiters skim a CV in seconds and start at the top. A summary of 2–4 sentences tells them who you are and what role you want before they reach your experience, and it is a natural place for the job's key terms.",
+          "fix": "Under your name and contact details, add a section headed \"Summary\" with 2–4 sentences: your role or field, your years of experience, your strongest skills and the kind of job you want. Write it for the job you are applying to."
+        },
+        "fi": {
+          "title": "Lisää lyhyt esittely",
+          "why": "Rekrytoija silmäilee CV:n muutamassa sekunnissa ja aloittaa ylhäältä. 2–4 lauseen esittely kertoo heti, kuka olet ja millaista tehtävää haet, ja siihen on luontevaa sijoittaa ilmoituksen tärkeimmät hakusanat.",
+          "fix": "Lisää nimen ja yhteystietojen alle osio otsikolla \"Profiili\": 2–4 lausetta alastasi, kokemuksesi pituudesta, vahvimmista taidoistasi ja haettavasta tehtävästä. Kirjoita se haettavaa työpaikkaa varten."
+        }
+      }
+    },
+    {
+      "kind": "experience",
+      "importance": "required",
+      "headings": {
+        "en": ["experience", "work experience", "professional experience", "employment", "employment history", "work history", "career history"],
+        "fi": ["työkokemus", "kokemus", "työhistoria", "työpaikat", "ammatillinen kokemus"]
+      },
+      "feedback": {
+        "en": {
+          "title": "Add a work experience section",
+          "why": "ATS software reads job titles, employers and dates from the experience section to build your profile, and recruiters look at your current and previous job titles first. Without a heading the ATS recognizes, your work history may not be read at all.",
+          "fix": "Add a section headed \"Work Experience\". List jobs newest first, each with job title, employer, location and dates in one format (for example \"Jan 2022 – Mar 2024\"), followed by 2–4 bullet points on what you achieved. Internships, part-time work and volunteering count if you have little work history."
+        },
+        "fi": {
+          "title": "Lisää työkokemus-osio",
+          "why": "Rekrytointijärjestelmä (ATS) poimii työkokemus-osiosta tehtävänimikkeet, työnantajat ja ajanjaksot, ja rekrytoija katsoo ensimmäisenä nykyisen ja aiemmat tehtäväsi. Ilman tunnistettavaa otsikkoa työhistoriaasi ei välttämättä lueta lainkaan.",
+          "fix": "Lisää osio otsikolla \"Työkokemus\". Listaa työpaikat uusimmasta vanhimpaan: tehtävänimike, työnantaja, paikkakunta ja ajanjakso aina samassa muodossa (esim. \"01/2022 – 03/2024\") sekä 2–4 kohtaa siitä, mitä sait aikaan. Harjoittelut, osa-aikatyöt ja vapaaehtoistyö käyvät, jos työkokemusta on vähän."
+        }
+      }
+    },
+    {
+      "kind": "education",
+      "importance": "required",
+      "headings": {
+        "en": ["education", "academic background", "education and training", "qualifications"],
+        "fi": ["koulutus", "opinnot", "koulutustausta", "tutkinnot"]
+      },
+      "feedback": {
+        "en": {
+          "title": "Add an education section",
+          "why": "Education is one of the few things recruiters check on every CV, and many ATS searches filter by degree or field of study. The ATS can only match yours if it finds an education section.",
+          "fix": "Add a section headed \"Education\" with each degree or qualification, the school and the year you graduated (or expect to), newest first."
+        },
+        "fi": {
+          "title": "Lisää koulutus-osio",
+          "why": "Koulutus on niitä harvoja asioita, jotka rekrytoija tarkistaa jokaisesta CV:stä, ja monessa ATS-haussa rajataan tutkinnon tai alan mukaan. Järjestelmä löytää koulutuksesi vain, jos CV:ssä on tunnistettava koulutus-osio.",
+          "fix": "Lisää osio otsikolla \"Koulutus\": tutkinto, oppilaitos ja valmistumisvuosi (tai arvioitu valmistuminen), uusin ensin."
+        }
+      }
+    },
+    {
+      "kind": "skills",
+      "importance": "required",
+      "headings": {
+        "en": ["skills", "technical skills", "key skills", "core skills", "competencies", "competences", "core competencies", "expertise", "tech stack"],
+        "fi": ["osaaminen", "osaamiset", "taidot", "tekninen osaaminen", "tekniset taidot", "ammattitaito", "vahvuudet"]
+      },
+      "feedback": {
+        "en": {
+          "title": "Add a skills section",
+          "why": "Recruiters search the ATS by skill keywords more than by anything else: in a 2025 survey, three out of four recruiters said they filter candidates by skills first. A skills section puts those keywords where the ATS looks for them.",
+          "fix": "Add a section headed \"Skills\" listing the tools, technologies, methods and other skills you can back up, in the same words the job ads use (for example \"Project management\", \"Python\", \"Customer service\")."
+        },
+        "fi": {
+          "title": "Lisää osaaminen-osio",
+          "why": "Rekrytoijat hakevat ATS:stä ehdokkaita ennen kaikkea taitojen hakusanoilla: vuoden 2025 kyselyssä kolme neljästä rekrytoijasta kertoi rajaavansa hakijoita ensin taitojen perusteella. Osaaminen-osio tuo nämä hakusanat sinne, mistä järjestelmä niitä etsii.",
+          "fix": "Lisää osio otsikolla \"Osaaminen\" ja listaa työkalut, tekniikat, menetelmät ja muut taidot, jotka pystyt osoittamaan. Käytä samoja sanoja kuin työpaikkailmoitukset (esim. \"Projektinhallinta\", \"Python\", \"Asiakaspalvelu\")."
+        }
+      }
+    },
+    {
+      "kind": "contact",
+      "importance": "optional",
+      "headings": {
+        "en": ["contact", "contact details", "contact information", "contacts"],
+        "fi": ["yhteystiedot", "yhteystieto"]
+      }
+    },
+    {
+      "kind": "projects",
+      "importance": "optional",
+      "headings": {
+        "en": ["projects", "personal projects", "side projects", "selected projects", "portfolio"],
+        "fi": ["projektit", "projekteja", "omat projektit", "projektikokemus"]
+      }
+    },
+    {
+      "kind": "languages",
+      "importance": "recommended",
+      "headings": {
+        "en": ["languages", "language skills"],
+        "fi": ["kielitaito", "kielet"]
+      },
+      "feedback": {
+        "en": {
+          "title": "Add a languages section",
+          "why": "Employers in Finland and much of Europe expect a CV to list your languages and how well you know them, many jobs require a specific language, and recruiters filter by it.",
+          "fix": "Add a section headed \"Languages\" with each language and your level, for example \"Finnish – native, English – fluent, Swedish – basic\", or CEFR levels such as C1."
+        },
+        "fi": {
+          "title": "Lisää kielitaito-osio",
+          "why": "Suomessa ja muualla Euroopassa CV:ssä odotetaan kielitaitoa ja sen tasoa, moni tehtävä vaatii tietyn kielen, ja rekrytoijat rajaavat hakijoita sen mukaan.",
+          "fix": "Lisää osio otsikolla \"Kielitaito\": kielet ja taitotaso, esim. \"suomi – äidinkieli, englanti – erinomainen, ruotsi – tyydyttävä\", tai eurooppalainen taso, kuten C1."
+        }
+      }
+    },
+    {
+      "kind": "certifications",
+      "importance": "optional",
+      "headings": {
+        "en": ["certifications", "certificates", "licenses", "licenses and certifications", "courses", "training"],
+        "fi": ["sertifikaatit", "sertifikaatti", "pätevyydet", "kurssit", "lisäkoulutus"]
+      }
+    },
+    {
+      "kind": "awards",
+      "importance": "optional",
+      "headings": {
+        "en": ["awards", "achievements", "honors", "honours"],
+        "fi": ["saavutukset", "palkinnot", "ansiot"]
+      }
+    },
+    {
+      "kind": "volunteering",
+      "importance": "optional",
+      "headings": {
+        "en": ["volunteering", "volunteer experience", "volunteer work"],
+        "fi": ["vapaaehtoistyö", "luottamustehtävät", "järjestötoiminta"]
+      }
+    },
+    {
+      "kind": "interests",
+      "importance": "optional",
+      "headings": {
+        "en": ["interests", "hobbies", "hobbies and interests"],
+        "fi": ["harrastukset", "kiinnostuksen kohteet"]
+      }
+    },
+    {
+      "kind": "references",
+      "importance": "optional",
+      "headings": {
+        "en": ["references", "referees"],
+        "fi": ["suosittelijat", "referenssit", "suositukset"]
+      }
+    }
+  ],
+  "contactFields": [
+    {
+      "field": "email",
+      "importance": "required",
+      "feedback": {
+        "en": {
+          "title": "Add your email address",
+          "why": "The ATS reads your email address into your candidate profile, and it is how most recruiters contact you. If it is missing, or only shown as an icon or a link, it may not be read.",
+          "fix": "Write your email address as plain text near the top of the CV, not as an image or icon. Use a professional address, such as firstname.lastname@…"
+        },
+        "fi": {
+          "title": "Lisää sähköpostiosoite",
+          "why": "ATS tallentaa sähköpostiosoitteen hakijaprofiiliisi, ja useimmat rekrytoijat ottavat yhteyttä sitä kautta. Jos osoite puuttuu tai näkyy vain kuvakkeena tai linkkinä, sitä ei välttämättä lueta.",
+          "fix": "Kirjoita sähköpostiosoite tekstinä CV:n yläosaan, ei kuvana tai kuvakkeena. Käytä asiallista osoitetta, kuten etunimi.sukunimi@…"
+        }
+      }
+    },
+    {
+      "field": "phone",
+      "importance": "required",
+      "feedback": {
+        "en": {
+          "title": "Add your phone number",
+          "why": "Recruiters often call to arrange an interview, and the ATS stores your number in your candidate profile.",
+          "fix": "Write your phone number as text near the top of the CV, with the country code if you apply abroad (for example +358 40 123 4567)."
+        },
+        "fi": {
+          "title": "Lisää puhelinnumero",
+          "why": "Rekrytoijat soittavat usein sopiakseen haastattelusta, ja ATS tallentaa numeron hakijaprofiiliisi.",
+          "fix": "Kirjoita puhelinnumero tekstinä CV:n yläosaan, ulkomaille haettaessa maatunnuksen kanssa (esim. +358 40 123 4567)."
+        }
+      }
+    },
+    {
+      "field": "location",
+      "importance": "recommended",
+      "feedback": {
+        "en": {
+          "title": "Add your location",
+          "why": "Recruiters search the ATS by location, and when they do, it is almost always a hard filter. A CV with no city may not show up in those searches.",
+          "fix": "Add your city and country to your contact details, for example \"Helsinki, Finland\". A street address is not needed. If you would relocate or work remotely, say so in your summary. If your city is already there, we may simply not know it yet, and you can ignore this."
+        },
+        "fi": {
+          "title": "Lisää paikkakuntasi",
+          "why": "Rekrytoijat hakevat ATS:stä ehdokkaita sijainnin mukaan, ja silloin sijainti on lähes aina ehdoton rajaus. Ilman paikkakuntaa CV ei välttämättä näy näissä hauissa.",
+          "fix": "Lisää yhteystietoihin paikkakunta ja maa, esim. \"Helsinki, Suomi\". Katuosoitetta ei tarvita. Jos olet valmis muuttamaan tai tekemään etätyötä, mainitse se esittelyssä. Jos paikkakuntasi on jo mukana, emme ehkä vain tunne sitä vielä, ja voit ohittaa tämän."
+        }
+      }
+    },
+    {
+      "field": "linkedin",
+      "importance": "recommended",
+      "feedback": {
+        "en": {
+          "title": "Add your LinkedIn profile",
+          "why": "Most recruiters look at a candidate's LinkedIn profile alongside the CV: 73% said so in a 2025 survey. A clickable icon is not enough, because the ATS only reads text.",
+          "fix": "Write the address out as text in your contact details, for example linkedin.com/in/your-name, and make sure the profile matches your CV."
+        },
+        "fi": {
+          "title": "Lisää LinkedIn-profiilisi",
+          "why": "Useimmat rekrytoijat katsovat hakijan LinkedIn-profiilin CV:n rinnalla: vuoden 2025 kyselyssä näin kertoi 73 %. Pelkkä klikattava kuvake ei riitä, sillä ATS lukee vain tekstiä.",
+          "fix": "Kirjoita osoite tekstinä yhteystietoihin, esim. linkedin.com/in/oma-nimi, ja varmista, että profiili vastaa CV:täsi."
+        }
+      }
+    },
+    {
+      "field": "website",
+      "importance": "optional"
+    }
+  ],
+  "places": {
+    "countries": [
+      "finland", "suomi", "sweden", "ruotsi", "norway", "norja", "denmark", "tanska", "iceland", "islanti",
+      "estonia", "viro", "latvia", "lithuania", "germany", "saksa", "netherlands", "alankomaat", "belgium",
+      "france", "ranska", "spain", "espanja", "portugal", "italy", "italia", "poland", "puola", "austria",
+      "switzerland", "ireland", "united kingdom", "uk", "britannia", "united states", "usa", "yhdysvallat",
+      "canada", "australia", "india"
+    ],
+    "cities": [
+      "helsinki", "espoo", "tampere", "vantaa", "oulu", "turku", "jyväskylä", "kuopio", "lahti", "pori",
+      "kouvola", "joensuu", "lappeenranta", "hämeenlinna", "vaasa", "seinäjoki", "rovaniemi", "mikkeli",
+      "kotka", "salo", "porvoo", "kokkola", "hyvinkää", "lohja", "järvenpää", "rauma", "kajaani", "kerava",
+      "savonlinna", "kirkkonummi", "tuusula", "kangasala", "ylöjärvi", "raisio", "kaarina", "imatra",
+      "iisalmi", "mariehamn", "maarianhamina", "stockholm", "tukholma", "oslo", "copenhagen", "kööpenhamina",
+      "tallinn", "tallinna", "riga", "berlin", "munich", "hamburg", "amsterdam", "london", "lontoo", "dublin",
+      "paris", "pariisi", "madrid", "barcelona", "lisbon", "warsaw", "vienna", "zurich", "new york"
+    ]
+  },
+  "headingFeedback": {
+    "nonStandard": {
+      "en": {
+        "title": "Use a standard heading instead of \"{heading}\"",
+        "why": "ATS software sorts a CV by matching its section headings against a list of common names. A creative heading may not be recognized, and the content under it can be lost or filed in the wrong place.",
+        "fix": "Rename the section to the closest standard heading, such as Experience, Education, Skills, Projects or Languages."
+      },
+      "fi": {
+        "title": "Vaihda otsikko \"{heading}\" vakiintuneeseen otsikkoon",
+        "why": "ATS jäsentää CV:n vertaamalla osioiden otsikoita tunnettuihin nimiin. Luova otsikko voi jäädä tunnistamatta, jolloin sen alla oleva sisältö voi kadota tai päätyä väärään kohtaan.",
+        "fix": "Nimeä osio lähimmän vakiintuneen otsikon mukaan, esim. Työkokemus, Koulutus, Osaaminen, Projektit tai Kielitaito."
+      }
+    }
+  },
+  "unwantedContent": [
+    {
+      "id": "personal_id",
+      "severity": "critical",
+      "pattern": "finnish_personal_id",
+      "feedback": {
+        "en": {
+          "title": "Remove your personal identity code",
+          "why": "A personal identity code (henkilötunnus) is sensitive personal data that can be misused for identity theft. Employers don't need it to assess your application; you give it only once you are hired.",
+          "fix": "Delete the identity code from the CV."
+        },
+        "fi": {
+          "title": "Poista henkilötunnus",
+          "why": "Henkilötunnus on arkaluonteinen tieto, jota voidaan käyttää identiteettivarkauteen. Työnantaja ei tarvitse sitä hakemuksen arviointiin, vaan se annetaan vasta työsuhteen alkaessa.",
+          "fix": "Poista henkilötunnus CV:stä."
+        }
+      }
+    },
+    {
+      "id": "date_of_birth",
+      "severity": "warning",
+      "phrases": ["date of birth", "birth date", "birthdate", "born on", "d.o.b", "syntymäaika", "syntynyt", "syntymävuosi"],
+      "feedback": {
+        "en": {
+          "title": "Leave out your date of birth",
+          "why": "Your age is not needed to judge your skills and can lead to age discrimination. CVs in Finland, and in most of Europe and North America, no longer include it.",
+          "fix": "Delete the date of birth."
+        },
+        "fi": {
+          "title": "Jätä syntymäaika pois",
+          "why": "Ikää ei tarvita osaamisesi arviointiin, ja se voi altistaa ikäsyrjinnälle. Syntymäaikaa ei nykyään yleensä merkitä CV:hen Suomessa eikä useimmissa muissakaan maissa.",
+          "fix": "Poista syntymäaika."
+        }
+      }
+    },
+    {
+      "id": "marital_status",
+      "severity": "suggestion",
+      "phrases": ["marital status", "family status", "siviilisääty", "perhesuhteet"],
+      "feedback": {
+        "en": {
+          "title": "Leave out marital or family status",
+          "why": "Marital and family status say nothing about how well you would do the job, and employers may not base hiring on them. They take space and invite bias.",
+          "fix": "Delete this line."
+        },
+        "fi": {
+          "title": "Jätä perhesuhteet pois",
+          "why": "Siviilisääty tai perhesuhteet eivät kerro mitään työssä suoriutumisesta, eikä työnantaja saa perustaa valintaa niihin. Ne vievät tilaa ja voivat johtaa syrjintään.",
+          "fix": "Poista tämä rivi."
+        }
+      }
+    },
+    {
+      "id": "references_on_request",
+      "severity": "suggestion",
+      "phrases": [
+        "references available upon request", "references available on request", "references upon request",
+        "references on request", "referees available upon request", "referees available on request",
+        "suosittelijat pyydettäessä", "suosittelijoita pyydettäessä", "suositukset pyydettäessä"
+      ],
+      "feedback": {
+        "en": {
+          "title": "Remove \"references available upon request\"",
+          "why": "Employers assume you will give references when asked, so the line tells them nothing and takes space your skills or results could use.",
+          "fix": "Delete the line. Keep a separate list of 2–3 referees, with their permission and contact details, ready to send when asked."
+        },
+        "fi": {
+          "title": "Poista \"suosittelijat pyydettäessä\"",
+          "why": "Työnantaja olettaa, että annat suosittelijat pyydettäessä, joten rivi ei kerro mitään uutta ja vie tilaa taidoilta ja saavutuksilta.",
+          "fix": "Poista rivi. Pidä valmiina erillinen lista 2–3 suosittelijasta yhteystietoineen (heidän luvallaan) ja lähetä se pyydettäessä."
+        }
+      }
+    }
+  ]
+}

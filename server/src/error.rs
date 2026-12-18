@@ -29,6 +29,8 @@ pub struct ErrorDetail {
 #[derive(Debug)]
 pub(crate) enum ApiError {
     MissingFile,
+    /// The `lang` query parameter names a language we have no feedback in.
+    UnsupportedLanguage,
     BadUpload(MultipartError),
     Pdf(PdfParseError),
     Internal,
@@ -41,6 +43,11 @@ impl IntoResponse for ApiError {
                 StatusCode::BAD_REQUEST,
                 "missing_file",
                 format!("send the PDF in a multipart form field named `{FILE_FIELD}`"),
+            ),
+            Self::UnsupportedLanguage => (
+                StatusCode::BAD_REQUEST,
+                "unsupported_language",
+                "`lang` must be `en` or `fi`".to_string(),
             ),
             Self::BadUpload(error) => {
                 let status = error.status();

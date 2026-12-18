@@ -39,7 +39,7 @@ fn main() -> ExitCode {
 }
 
 fn print_sections(parsed: &cv_core::ParsedPdf) -> ExitCode {
-    let cv = match cv_core::split_sections(parsed) {
+    let cv = match cv_core::split_sections(parsed, cv_core::Language::En) {
         Ok(cv) => cv,
         Err(error) => {
             eprintln!("could not split sections: {error}");
@@ -64,7 +64,11 @@ fn print_sections(parsed: &cv_core::ParsedPdf) -> ExitCode {
         );
     }
     for suggestion in &cv.suggestions {
-        println!("suggestion: {suggestion:?}");
+        // Rule ids and severities only: some findings quote CV lines.
+        println!(
+            "suggestion: {:?} {}",
+            suggestion.severity, suggestion.rule_id
+        );
     }
     ExitCode::SUCCESS
 }
