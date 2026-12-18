@@ -15,9 +15,10 @@ mod util;
 pub use cv::{
     Certification, Checklist, ContactDetails, ContactField, ContactFieldCheck, ContentFinding,
     CvContent, CvSections, EducationEntry, ExperienceEntry, ExtractError, Extraction, Importance,
-    Language, LanguageSkill, OtherSection, Project, RemovedValue, Section, SectionBlock,
+    ImproveError, Improvement, Language, LanguageSkill, OtherSection, Project, Proposal,
+    ProposalQuestion, RejectReason, RejectedProposal, RemovedValue, Section, SectionBlock,
     SectionCheck, SectionError, SectionKind, Severity, SourceLine, Suggestion, SuggestionAction,
-    extract_content, split_sections,
+    extract_content, improve_content, split_sections,
 };
 pub use pdf::{
     BoundingBox, ParsedPdf, PdfOptions, PdfPage, PdfParseError, TextBlock, TextLine, parse_pdf,

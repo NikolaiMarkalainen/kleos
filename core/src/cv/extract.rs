@@ -16,7 +16,7 @@ use thiserror::Error;
 
 use super::content::{self, ContentFinding, CvContent, RemovedValue, SourceText};
 use super::{CvSections, Language, SectionError, ruleset};
-use crate::llm::{JsonRequest, LlmError, LlmProvider, TokenUsage};
+use crate::llm::{Effort, JsonRequest, LlmError, LlmProvider, TokenUsage};
 
 /// Most characters of CV text sent to the model. A two-page CV has around
 /// 6,000; the limit keeps a bad upload from becoming an expensive request.
@@ -109,6 +109,8 @@ pub async fn extract_content(
             user: format!("<cv>\n{text}\n</cv>"),
             schema,
             max_tokens: MAX_REPLY_TOKENS,
+            // Copying text into fields is simple work.
+            effort: Effort::Low,
         })
         .await?;
     let mut content: CvContent = serde_json::from_value(reply.json)

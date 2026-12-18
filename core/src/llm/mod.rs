@@ -31,6 +31,17 @@ pub struct JsonRequest {
     pub schema: Value,
     /// Most tokens the reply may use.
     pub max_tokens: u32,
+    /// How much thought the task needs.
+    pub effort: Effort,
+}
+
+/// How much thought a task needs: more costs more tokens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effort {
+    /// Simple work, such as copying text into fields.
+    Low,
+    /// Judgment, such as rewording text well.
+    Medium,
 }
 
 /// The JSON the model returned and what it cost.

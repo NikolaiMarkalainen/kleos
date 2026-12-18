@@ -26,6 +26,7 @@
 
 mod content;
 mod extract;
+mod improve;
 mod ruleset;
 
 pub use content::{
@@ -33,6 +34,10 @@ pub use content::{
     LanguageSkill, OtherSection, Project, RemovedValue,
 };
 pub use extract::{ExtractError, Extraction, MAX_CV_CHARS, extract_content};
+pub use improve::{
+    ImproveError, Improvement, Proposal, ProposalQuestion, RejectReason, RejectedProposal,
+    improve_content,
+};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;

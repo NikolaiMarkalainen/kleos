@@ -12,7 +12,7 @@ use anthropic::types::beta::messages::{
 };
 use anthropic::{ApiErrorKind, CallError};
 
-use super::{JsonReply, JsonRequest, LlmError, LlmFuture, LlmProvider, TokenUsage};
+use super::{Effort, JsonReply, JsonRequest, LlmError, LlmFuture, LlmProvider, TokenUsage};
 
 /// The model used unless the caller picks another.
 pub const DEFAULT_MODEL: &str = "claude-opus-5-5";
@@ -61,11 +61,13 @@ impl ClaudeProvider {
             i64::from(request.max_tokens),
         )
         .system(request.system)
-        // Copying text out of a CV is simple work: low effort is enough.
         .output_config(
             BetaOutputConfig::new()
                 .format(BetaJsonOutputFormat::new(schema))
-                .effort(BetaEffortLevel::Low),
+                .effort(match request.effort {
+                    Effort::Low => BetaEffortLevel::Low,
+                    Effort::Medium => BetaEffortLevel::Medium,
+                }),
         )
         .add_beta(FALLBACK_BETA)
         .fallbacks(BetaFallbacksParam::Default);

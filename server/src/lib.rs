@@ -8,11 +8,13 @@
 //! - `POST /api/pdf/parse`: see [`pdf`].
 //! - `POST /api/cv/sections`: see [`cv`].
 //! - `POST /api/cv/extract`: see [`extract`] (AI; limited per IP address).
+//! - `POST /api/cv/improve`: see [`improve`] (AI; limited per IP address).
 
 pub mod cors;
 pub mod cv;
 pub mod error;
 pub mod extract;
+pub mod improve;
 pub mod pdf;
 pub mod rate_limit;
 pub mod state;
@@ -54,6 +56,7 @@ pub fn router_with<S: AsRef<str>>(
     let cors = cors::layer(allowed_origins)?;
     let ai = Router::new()
         .route("/api/cv/extract", post(extract::extract_upload))
+        .route("/api/cv/improve", post(improve::improve))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             rate_limit::limit,

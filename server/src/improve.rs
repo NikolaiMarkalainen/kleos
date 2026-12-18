@@ -1,0 +1,170 @@
+//! `POST /api/cv/improve`: proposes better wording for a CV, for review.
+//!
+//! The request body is JSON: `{ "content": CvContent }`, the `content` from
+//! `POST /api/cv/extract` (with any edits the user made). The optional `lang`
+//! query parameter (`en` or `fi`) sets the language of reasons and
+//! questions. Responds `200` with [`Improvement`]: proposals (original and
+//! proposed text, reason, the items it is based on), questions about
+//! missing facts, and the proposals rejected for adding facts. Nothing is
+//! applied or stored.
+//!
+//! Costs money per call: limited per IP address like `/api/cv/extract`.
+
+use axum::Json;
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{Query, State};
+use cv_core::{CvContent, ImproveError, Improvement, improve_content};
+use serde::Deserialize;
+
+use crate::cv::SectionsQuery;
+use crate::error::ApiError;
+use crate::state::AppState;
+
+/// Body of `POST /api/cv/improve`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ImproveBody {
+    content: CvContent,
+}
+
+pub(crate) async fn improve(
+    State(state): State<AppState>,
+    Query(query): Query<SectionsQuery>,
+    body: Result<Json<ImproveBody>, JsonRejection>,
+) -> Result<Json<Improvement>, ApiError> {
+    let language = query.language()?;
+    let llm = state.llm.clone().ok_or(ApiError::AiUnavailable)?;
+    let Json(body) = body.map_err(|_| ApiError::BadJson)?;
+
+    let improvement = improve_content(llm.as_ref(), &body.content, language)
+        .await
+        .map_err(|error| match error {
+            ImproveError::NoText => ApiError::NoText,
+            ImproveError::TooLong => ApiError::CvTooLong,
+            ImproveError::Llm(error) => ApiError::Ai(error),
+        })?;
+    let usage = &improvement.usage;
+    // Token usage only: never CV text.
+    println!(
+        "llm usage: task={} model={} input_tokens={} output_tokens={} proposals={} rejected={}",
+        usage.task,
+        usage.model,
+        usage.input_tokens,
+        usage.output_tokens,
+        improvement.proposals.len(),
+        improvement.rejected.len()
+    );
+    Ok(Json(improvement))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode, header};
+    use cv_core::llm::{JsonReply, JsonRequest, LlmFuture, LlmProvider, TokenUsage};
+    use http_body_util::BodyExt;
+    use serde_json::{Value, json};
+    use tower::ServiceExt;
+
+    use crate::{AppState, DEFAULT_ALLOWED_ORIGINS, router_with};
+
+    struct FakeProvider(Value);
+
+    impl LlmProvider for FakeProvider {
+        fn complete_json(&self, request: JsonRequest) -> LlmFuture<'_> {
+            let reply = JsonReply {
+                json: self.0.clone(),
+                usage: TokenUsage {
+                    task: request.task.to_string(),
+                    model: "fake".into(),
+                    input_tokens: 10,
+                    output_tokens: 5,
+                },
+            };
+            Box::pin(async move { Ok(reply) })
+        }
+    }
+
+    async fn post(state: AppState, path: &str, body: &str) -> (StatusCode, Value) {
+        let app = router_with(DEFAULT_ALLOWED_ORIGINS, state).expect("router");
+        let request = Request::post(path)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .expect("request builds");
+        let response = app.oneshot(request).await.expect("responds");
+        let status = response.status();
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
+        (status, serde_json::from_slice(&bytes).expect("JSON"))
+    }
+
+    fn content() -> Value {
+        json!({
+            "name": "Jane Example", "headline": null,
+            "contact": { "email": null, "phone": null, "location": null,
+                         "linkedin": null, "websites": [] },
+            "summary": null,
+            "experience": [{ "title": "Senior Engineer", "employer": "Acme Oy",
+                             "location": null, "start": "2022", "end": null,
+                             "highlights": ["worked on billing in Rust"] }],
+            "education": [], "skills": [], "languages": [],
+            "certifications": [], "projects": [], "otherSections": []
+        })
+    }
+
+    fn state() -> AppState {
+        AppState::new(
+            Some(Arc::new(FakeProvider(json!({
+                "proposals": [
+                    { "path": "experience[0].highlights[0]",
+                      "proposed": "Built the billing service in Rust.",
+                      "reason": "Starts with a verb.", "basedOn": [] },
+                    { "path": "experience[0].highlights[0]",
+                      "proposed": "Built billing on AWS for 3 teams.",
+                      "reason": "More impressive.", "basedOn": [] }
+                ],
+                "questions": []
+            })))),
+            5,
+        )
+    }
+
+    #[tokio::test]
+    async fn returns_checked_proposals() {
+        let body = json!({ "content": content() }).to_string();
+
+        let (status, json) = post(state(), "/api/cv/improve?lang=en", &body).await;
+
+        assert_eq!(status, StatusCode::OK, "{json}");
+        assert_eq!(json["proposals"][0]["id"], "p1");
+        assert_eq!(
+            json["proposals"][0]["original"],
+            "worked on billing in Rust"
+        );
+        assert_eq!(
+            json["proposals"][0]["proposed"],
+            "Built the billing service in Rust."
+        );
+        assert_eq!(json["rejected"][0]["reason"]["type"], "new_facts");
+        assert_eq!(json["rejected"][0]["reason"]["terms"], json!(["AWS", "3"]));
+        assert_eq!(json["usage"]["task"], "cv_improve");
+    }
+
+    #[tokio::test]
+    async fn rejects_bad_json_and_missing_ai() {
+        let (status, json) = post(state(), "/api/cv/improve", "{ not json").await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(json["error"]["code"], "bad_json");
+
+        let body = json!({ "content": content() }).to_string();
+        let (status, json) = post(AppState::without_ai(), "/api/cv/improve", &body).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(json["error"]["code"], "ai_unavailable");
+    }
+}

@@ -34,6 +34,8 @@ pub(crate) enum ApiError {
     UnsupportedLanguage,
     BadUpload(MultipartError),
     Pdf(PdfParseError),
+    /// The JSON body is missing, malformed or not the expected shape.
+    BadJson,
     /// The CV has no text to send to the AI.
     NoText,
     /// The CV has more text than the AI request allows.
@@ -84,6 +86,11 @@ impl IntoResponse for ApiError {
                 };
                 (status, error.code(), error.to_string())
             }
+            Self::BadJson => (
+                StatusCode::BAD_REQUEST,
+                "bad_json",
+                "the request body is not the expected JSON".to_string(),
+            ),
             Self::NoText => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "no_text",
