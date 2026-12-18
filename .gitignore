@@ -1,0 +1,49 @@
+# ---- Rust ----
+# Build output (core library, and src-tauri once Tauri is added)
+target/
+**/target/
+# Backup files from rustfmt
+**/*.rs.bk
+# Debug info on Windows
+*.pdb
+
+# ---- Node / frontend ----
+# (frontend/.gitignore covers dist, Playwright reports, etc.)
+node_modules/
+*.log
+npm-debug.log*
+
+# ---- Tauri ----
+# Generated schemas and build output
+src-tauri/gen/schemas/
+
+# ---- Secrets and local config ----
+# API keys for LLM providers must never be committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Claude Code: personal settings and agent definitions
+.claude/settings.local.json
+.claude/agents/
+
+# ---- Private CV data ----
+# Put real CVs and job descriptions used for manual testing here.
+# Test fixtures that should be committed go in core/tests/fixtures/ or frontend/e2e/fixtures/.
+private/
+
+# ---- Editors and IDEs ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+desktop.ini
