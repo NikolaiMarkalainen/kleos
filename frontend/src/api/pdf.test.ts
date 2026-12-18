@@ -1,6 +1,7 @@
 import type { ParsedPdf } from '../types/pdf'
 import { API_BASE_URL, ApiError } from './client'
-import { MAX_PDF_BYTES, parsePdf } from './pdf'
+import { parsePdf } from './pdf'
+import { MAX_PDF_BYTES } from './upload'
 
 const parsed: ParsedPdf = {
   pageCount: 1,

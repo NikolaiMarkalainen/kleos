@@ -1,17 +1,12 @@
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import type { ParsedPdf } from '../../types/pdf'
+import type { CvSections } from '../../types/cv'
 import { UploadStatus } from './UploadStatus'
 
-function parsed(overrides: Partial<ParsedPdf> = {}): ParsedPdf {
-  return {
-    pageCount: 1,
-    pages: [
-      { number: 1, width: 595, height: 842, blocks: [], text: 'Jane Example\nSkills', streamText: null },
-    ],
-    hasExtractableText: true,
-    ...overrides,
-  }
+const sections: CvSections = {
+  rulesetVersion: 1,
+  header: [{ lines: [{ page: 1, text: 'Jane Example', bbox: { x0: 0, y0: 0, x1: 0, y1: 0 } }] }],
+  sections: [],
+  suggestions: [{ type: 'add_section', kind: 'education' }],
 }
 
 describe('UploadStatus', () => {
@@ -24,39 +19,13 @@ describe('UploadStatus', () => {
 
   it('says which file is being read', () => {
     render(<UploadStatus state={{ status: 'reading', fileName: 'resume.pdf' }} />)
-    expect(screen.getByText('Reading resume.pdf…')).toBeInTheDocument()
+    expect(screen.getByText('Checking resume.pdf…')).toBeInTheDocument()
   })
 
-  it('reports the page count with the right plural, and shows the text on request', async () => {
-    const user = userEvent.setup()
-    const { rerender } = render(
-      <UploadStatus state={{ status: 'done', fileName: 'resume.pdf', result: parsed() }} />,
-    )
-    expect(screen.getByText('Read 1 page from resume.pdf.')).toBeInTheDocument()
-
-    await user.click(screen.getByText('Show the text we found'))
-    expect(screen.getByRole('region', { name: 'Page 1' })).toHaveTextContent('Jane Example')
-
-    rerender(
-      <UploadStatus
-        state={{ status: 'done', fileName: 'resume.pdf', result: parsed({ pageCount: 2 }) }}
-      />,
-    )
-    expect(screen.getByText('Read 2 pages from resume.pdf.')).toBeInTheDocument()
-  })
-
-  it('warns when the PDF has no text, and offers no empty preview', () => {
-    render(
-      <UploadStatus
-        state={{
-          status: 'done',
-          fileName: 'scan.pdf',
-          result: parsed({ hasExtractableText: false }),
-        }}
-      />,
-    )
-    expect(screen.getByText(/couldn't find any text in this PDF/)).toBeInTheDocument()
-    expect(screen.queryByText('Show the text we found')).not.toBeInTheDocument()
+  it('shows the report once the check is done', () => {
+    render(<UploadStatus state={{ status: 'done', fileName: 'resume.pdf', result: sections }} />)
+    expect(screen.getByRole('region', { name: 'Your report resume.pdf' })).toBeInTheDocument()
+    expect(screen.getByText('No Education section')).toBeInTheDocument()
   })
 
   it('shows a specific message for known errors as an alert', () => {

@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
-import { parsePdf } from '../../api/pdf'
-import type { ParsedPdf } from '../../types/pdf'
+import { checkSections } from '../../api/cv'
+import type { CvSections } from '../../types/cv'
 
 export type UploadState =
   | { status: 'idle' }
   | { status: 'reading'; fileName: string }
-  | { status: 'done'; fileName: string; result: ParsedPdf }
+  | { status: 'done'; fileName: string; result: CvSections }
   | { status: 'failed'; fileName: string; errorCode: string }
 
 /**
- * Sends a resume PDF to the API and tracks the result.
+ * Sends a resume PDF to the API for checking and tracks the report.
  * A new upload cancels one still in flight, and so does unmounting.
  */
 export function useResumeUpload() {
@@ -26,7 +26,7 @@ export function useResumeUpload() {
     setState({ status: 'reading', fileName: file.name })
 
     try {
-      const result = await parsePdf(file, controller.signal)
+      const result = await checkSections(file, controller.signal)
       if (!controller.signal.aborted) setState({ status: 'done', fileName: file.name, result })
     } catch (error) {
       if (controller.signal.aborted) return

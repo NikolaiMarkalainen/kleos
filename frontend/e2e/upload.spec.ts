@@ -34,19 +34,31 @@ for (const { name, width, height } of viewports) {
       await page.goto('/')
     })
 
-    test('reads the sample PDF and shows the text the server found', async ({ page }) => {
+    test('checks the sample resume and shows a report of findings', async ({ page }) => {
       const hero = page.getByRole('region', { name: HEADLINE })
-      const parseResponse = page.waitForResponse('**/api/pdf/parse')
+      const checkResponse = page.waitForResponse('**/api/cv/sections')
 
       await chooseFile(page, hero.getByRole('button', { name: 'Upload your resume' }), SAMPLE_RESUME)
 
-      expect((await parseResponse).status()).toBe(200)
-      await expect(hero.getByText('Read 1 page from sample-resume.pdf.')).toBeVisible()
+      expect((await checkResponse).status()).toBe(200)
+      const report = hero.getByRole('region', { name: 'Your report sample-resume.pdf' })
+      await expect(report).toBeVisible()
+      await expect(report.getByText('2 findings:')).toBeVisible()
 
-      await hero.getByText('Show the text we found').click()
-      const page1 = hero.getByRole('region', { name: 'Page 1' })
-      await expect(page1).toContainText('Jane Example')
-      await expect(page1).toContainText('Software Engineer, Example Corp, Jan 2022 - Mar 2024')
+      // The sample has Experience and Skills, but no Education or Summary.
+      const findings = report.getByRole('listitem').filter({ hasText: /No .* section/ })
+      await expect(findings).toHaveCount(2)
+      await expect(findings.nth(0)).toContainText('WarningNo Education section')
+      await expect(findings.nth(1)).toContainText('SuggestionNo Summary section')
+
+      await expect(report.getByText('Experience', { exact: true })).toBeVisible()
+      await expect(report.getByText('Skills', { exact: true })).toBeVisible()
+
+      // The report fits the screen: no sideways scrolling.
+      const overflow = await page.evaluate(
+        'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+      )
+      expect(overflow).toBe(0)
     })
 
     test('explains a file that is not a PDF', async ({ page }) => {
@@ -75,5 +87,5 @@ test('uploading from the navbar brings the result into view', async ({ page }) =
     SAMPLE_RESUME,
   )
 
-  await expect(page.getByText('Read 1 page from sample-resume.pdf.')).toBeInViewport()
+  await expect(page.getByRole('region', { name: 'Your report sample-resume.pdf' })).toBeInViewport()
 })

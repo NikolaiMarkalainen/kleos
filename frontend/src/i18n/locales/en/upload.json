@@ -1,10 +1,58 @@
 {
-  "reading": "Reading {{fileName}}…",
-  "success_one": "Read {{count}} page from {{fileName}}.",
-  "success_other": "Read {{count}} pages from {{fileName}}.",
+  "reading": "Checking {{fileName}}…",
   "noText": "We couldn't find any text in this PDF. It's probably a scanned image, and most applicant tracking systems can't read those either.",
-  "previewToggle": "Show the text we found",
-  "pageLabel": "Page {{number}}",
+  "report": {
+    "caption": "Your report",
+    "summary_zero": "No problems found with your sections.",
+    "summary_one": "{{count}} finding:",
+    "summary_other": "{{count}} findings:",
+    "severityCount": {
+      "critical_one": "{{count}} critical",
+      "critical_other": "{{count}} critical",
+      "warning_one": "{{count}} warning",
+      "warning_other": "{{count}} warnings",
+      "suggestion_one": "{{count}} suggestion",
+      "suggestion_other": "{{count}} suggestions"
+    },
+    "allClear": "Every section has a heading applicant tracking systems recognize, and none of the usual sections are missing.",
+    "findingsLabel": "Findings",
+    "sectionsLabel": "Sections we found",
+    "noSections": "We didn't find any section headings.",
+    "standardHeading": "recognized",
+    "unusualHeading": "may be skipped",
+    "location": "page {{page}}",
+    "scope": "This check looks at your resume's sections. More checks are on the way."
+  },
+  "severity": {
+    "critical": "Critical",
+    "warning": "Warning",
+    "suggestion": "Suggestion"
+  },
+  "findings": {
+    "add_section": {
+      "title": "No {{section}} section",
+      "body": "Applicant tracking systems look for a heading like “{{section}}”. If it applies to you, add one."
+    },
+    "rename_heading": {
+      "title": "“{{heading}}” may not be read as a section",
+      "body": "Applicant tracking systems look for common headings. Rename it to a standard one, such as “Experience” or “Projects”, so its content isn't skipped."
+    }
+  },
+  "sections": {
+    "summary": "Summary",
+    "experience": "Experience",
+    "education": "Education",
+    "skills": "Skills",
+    "contact": "Contact",
+    "projects": "Projects",
+    "languages": "Languages",
+    "certifications": "Certifications",
+    "awards": "Awards",
+    "volunteering": "Volunteering",
+    "interests": "Interests",
+    "references": "References",
+    "other": "Other"
+  },
   "errors": {
     "not_pdf": "That file isn't a PDF. Export your resume as a PDF and try again.",
     "file_too_large": "That file is over 10 MB. Try exporting a smaller PDF.",

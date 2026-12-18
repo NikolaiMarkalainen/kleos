@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
+import { FindingItem } from '../../components/FindingItem'
+import type { Severity } from '../../components/severity'
 import { useCountUp } from '../../hooks/useCountUp'
 import { cn } from '../../utils/cn'
-
-type Severity = 'critical' | 'warning' | 'suggestion'
 
 type ExampleFinding = {
   id: 'columns' | 'dates' | 'filler'
@@ -18,30 +18,6 @@ const exampleFindings: ExampleFinding[] = [
   { id: 'dates', severity: 'warning', page: 2 },
   { id: 'filler', severity: 'suggestion', page: 1 },
 ]
-
-/** Severity is shown as color plus a shape and a text label, never by color alone. */
-const severityStyle: Record<Severity, { icon: string; text: string; chip: string; edge: string }> = {
-  critical: {
-    icon: '▲',
-    text: 'text-critical',
-    chip: 'bg-critical/15 text-critical',
-    edge: 'border-critical',
-  },
-  warning: {
-    icon: '◆',
-    text: 'text-warning',
-    chip: 'bg-warning/15 text-warning',
-    edge: 'border-warning',
-  },
-  suggestion: {
-    icon: '○',
-    text: 'text-suggestion',
-    chip: 'bg-suggestion/15 text-suggestion',
-    edge: 'border-suggestion',
-  },
-}
-
-const colorTransition = 'transition-colors duration-500 motion-reduce:transition-none'
 
 /**
  * A static example of an audit report for the landing screen: the score counts up
@@ -137,48 +113,15 @@ export function ScanPreview() {
       </p>
       <ul className="mt-3 divide-y divide-ink-700 border-y border-ink-700">
         {exampleFindings.map(({ id, severity, page }) => (
-          <li
+          <FindingItem
             key={id}
-            className={cn(
-              'flex gap-3 border-l-2 py-3 pl-3 text-sm',
-              colorTransition,
-              done ? 'border-signal/40' : severityStyle[severity].edge,
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'w-4 shrink-0 text-center',
-                colorTransition,
-                done ? 'text-signal' : severityStyle[severity].text,
-              )}
-            >
-              {done ? '✓' : severityStyle[severity].icon}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span
-                className={cn(
-                  'inline-block rounded-sm px-1.5 py-0.5 font-mono text-xs tracking-wider uppercase',
-                  // Keeps its severity color after the fix, so you still see what was fixed.
-                  severityStyle[severity].chip,
-                )}
-              >
-                {t(`preview.severity.${severity}`)}
-              </span>
-              <span
-                className={cn('mt-1 block', colorTransition, done ? 'text-ink-400' : 'text-ink-50')}
-              >
-                {t(`preview.findings.${id}`)}
-              </span>
-            </span>
-            <span className="shrink-0 font-mono text-xs">
-              {done ? (
-                <span className="text-signal">{t('preview.fixed')}</span>
-              ) : (
-                <span className="text-ink-400">{t('preview.location', { page })}</span>
-              )}
-            </span>
-          </li>
+            severity={severity}
+            severityLabel={t(`preview.severity.${severity}`)}
+            title={t(`preview.findings.${id}`)}
+            location={t('preview.location', { page })}
+            fixed={done}
+            fixedLabel={t('preview.fixed')}
+          />
         ))}
       </ul>
     </figure>

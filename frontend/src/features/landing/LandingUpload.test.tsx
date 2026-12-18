@@ -1,12 +1,13 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ParsedPdf } from '../../types/pdf'
+import type { CvSections } from '../../types/cv'
 import { LandingScreen } from './LandingScreen'
 
-const parsed: ParsedPdf = {
-  pageCount: 1,
-  pages: [{ number: 1, width: 595, height: 842, blocks: [], text: 'Jane Example', streamText: null }],
-  hasExtractableText: true,
+const report: CvSections = {
+  rulesetVersion: 1,
+  header: [{ lines: [{ page: 1, text: 'Jane Example', bbox: { x0: 0, y0: 0, x1: 0, y1: 0 } }] }],
+  sections: [],
+  suggestions: [{ type: 'add_section', kind: 'summary' }],
 }
 
 function resumeFile(name = 'resume.pdf') {
@@ -36,20 +37,22 @@ describe('LandingScreen upload', () => {
     expect(fileInput()).toHaveAttribute('accept', 'application/pdf,.pdf')
   })
 
-  it('sends the chosen PDF and reports what was read', async () => {
+  it('sends the chosen PDF for checking and shows the report in the hero', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi.fn(() => Promise.resolve(Response.json(parsed)))
+    const fetchMock = vi.fn(() => Promise.resolve(Response.json(report)))
     vi.stubGlobal('fetch', fetchMock)
     render(<LandingScreen />)
 
     await user.upload(fileInput(), resumeFile())
 
-    expect(await screen.findByText('Read 1 page from resume.pdf.')).toBeInTheDocument()
+    expect(await screen.findByText('No Summary section')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledOnce()
+    const [url] = fetchMock.mock.calls[0] as unknown as [string]
+    expect(url).toMatch(/\/api\/cv\/sections$/)
     const hero = screen.getByRole('region', {
       name: 'Get your resume past the software and in front of a person.',
     })
-    expect(within(hero).getByText('Read 1 page from resume.pdf.')).toBeInTheDocument()
+    expect(within(hero).getByRole('region', { name: 'Your report resume.pdf' })).toBeInTheDocument()
   })
 
   it("shows the server's error in plain language", async () => {
