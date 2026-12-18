@@ -10,4 +10,7 @@ pub mod pdf;
 pub mod test_support;
 mod util;
 
-pub use pdf::{ParsedPdf, PdfPage, PdfParseError, parse_pdf};
+pub use pdf::{
+    BoundingBox, ParsedPdf, PdfOptions, PdfPage, PdfParseError, TextBlock, TextLine, parse_pdf,
+    parse_pdf_with,
+};

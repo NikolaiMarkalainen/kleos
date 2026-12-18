@@ -51,6 +51,13 @@ impl IntoResponse for ApiError {
                 };
                 (status, code, error.body_text())
             }
+            // A missing or failing PDF reader is our problem, not the
+            // file's: answer 500 without internal details.
+            Self::Pdf(PdfParseError::ReaderMissing | PdfParseError::ReaderFailed(_)) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                "the server could not process the file".to_string(),
+            ),
             Self::Pdf(error) => {
                 let status = match error {
                     PdfParseError::NotPdf => StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -72,5 +79,48 @@ impl IntoResponse for ApiError {
             },
         };
         (status, Json(body)).into_response()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::to_bytes;
+
+    use super::*;
+
+    async fn render(error: ApiError) -> (StatusCode, ErrorBody) {
+        let response = error.into_response();
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body reads");
+        (status, serde_json::from_slice(&bytes).expect("error JSON"))
+    }
+
+    #[tokio::test]
+    async fn reader_problems_are_internal_errors_without_details() {
+        for error in [
+            PdfParseError::ReaderMissing,
+            PdfParseError::ReaderFailed("pipe broke at /usr/bin/pdftotext".into()),
+        ] {
+            let (status, body) = render(ApiError::Pdf(error)).await;
+
+            assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+            assert_eq!(body.error.code, "internal_error");
+            assert!(!body.error.message.contains("pdftotext"));
+        }
+    }
+
+    #[tokio::test]
+    async fn slow_or_huge_pdfs_are_unprocessable() {
+        for (error, code) in [
+            (PdfParseError::Timeout, "pdf_timeout"),
+            (PdfParseError::TooMuchText, "too_much_text"),
+        ] {
+            let (status, body) = render(ApiError::Pdf(error)).await;
+
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(body.error.code, code);
+        }
     }
 }
