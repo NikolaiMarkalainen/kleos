@@ -38,6 +38,8 @@ pub(crate) enum ApiError {
     BadJson,
     /// The CV has no text to send to the AI.
     NoText,
+    /// The job description is too long.
+    JobTooLong,
     /// The CV has more text than the AI request allows.
     CvTooLong,
     /// No AI provider is configured.
@@ -90,6 +92,14 @@ impl IntoResponse for ApiError {
                 StatusCode::BAD_REQUEST,
                 "bad_json",
                 "the request body is not the expected JSON".to_string(),
+            ),
+            Self::JobTooLong => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "job_too_long",
+                format!(
+                    "the job description has more than {} characters",
+                    cv_core::MAX_JOB_CHARS
+                ),
             ),
             Self::NoText => (
                 StatusCode::UNPROCESSABLE_ENTITY,

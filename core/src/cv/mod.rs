@@ -27,6 +27,7 @@
 mod content;
 mod extract;
 mod improve;
+mod job_match;
 mod ruleset;
 
 pub use content::{
@@ -38,6 +39,7 @@ pub use improve::{
     ImproveError, Improvement, Proposal, ProposalQuestion, RejectReason, RejectedProposal,
     improve_content,
 };
+pub use job_match::{JobKeyword, JobMatch, KeywordImportance, KeywordKind, MAX_JOB_CHARS};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;

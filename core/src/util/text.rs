@@ -71,9 +71,54 @@ pub(crate) fn contains_phrase(text: &str, phrase: &str) -> bool {
     })
 }
 
+/// Joins text that a PDF wrapped over several lines into one line: line
+/// breaks and runs of whitespace become single spaces, and a word split
+/// with a hyphen at a line end ("develop-" + "ment") is joined up. A hyphen
+/// before a capital or a digit is kept ("Rust-" + "Python" stays
+/// "Rust-Python").
+pub(crate) fn join_wrapped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.lines() {
+        let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+        if line.is_empty() {
+            continue;
+        }
+        if !out.is_empty() {
+            let split_word = out
+                .strip_suffix('-')
+                .is_some_and(|stem| stem.ends_with(char::is_alphabetic))
+                && line.starts_with(char::is_lowercase);
+            if split_word {
+                out.pop();
+            } else if out.ends_with('-') || out.ends_with('/') {
+                // "Rust-" + "Python", "CI/" + "CD": no space.
+            } else {
+                out.push(' ');
+            }
+        }
+        out.push_str(&line);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{contains_phrase, normalize_extracted_text, normalize_heading};
+    use super::{contains_phrase, join_wrapped, normalize_extracted_text, normalize_heading};
+
+    #[test]
+    fn joins_wrapped_lines() {
+        assert_eq!(
+            join_wrapped("Built the billing\n  service in   Rust"),
+            "Built the billing service in Rust"
+        );
+        assert_eq!(
+            join_wrapped("Led develop-\nment of the app"),
+            "Led development of the app"
+        );
+        assert_eq!(join_wrapped("Rust-\nPython bridge"), "Rust-Python bridge");
+        assert_eq!(join_wrapped("one\r\n\r\ntwo"), "one two");
+        assert_eq!(join_wrapped("no breaks"), "no breaks");
+    }
 
     #[test]
     fn matches_whole_phrases_only() {

@@ -1,7 +1,10 @@
 //! `POST /api/cv/improve`: proposes better wording for a CV, for review.
 //!
-//! The request body is JSON: `{ "content": CvContent }`, the `content` from
-//! `POST /api/cv/extract` (with any edits the user made). The optional `lang`
+//! The request body is JSON: `{ "content": CvContent, "jobDescription"?:
+//! string }`: the `content` from `POST /api/cv/extract` (with any edits the
+//! user made) and, optionally, the text of a job ad. With a job ad, the
+//! proposals are tailored to it and `jobMatch` says which of its ATS
+//! keywords the CV has. The optional `lang`
 //! query parameter (`en` or `fi`) sets the language of reasons and
 //! questions. Responds `200` with [`Improvement`]: proposals (original and
 //! proposed text, reason, the items it is based on), questions about
@@ -25,6 +28,10 @@ use crate::state::AppState;
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ImproveBody {
     content: CvContent,
+    /// The job ad's text, to tailor the proposals to and match keywords
+    /// against. Sent to the AI; never stored or logged.
+    #[serde(default)]
+    job_description: Option<String>,
 }
 
 pub(crate) async fn improve(
@@ -36,11 +43,13 @@ pub(crate) async fn improve(
     let llm = state.llm.clone().ok_or(ApiError::AiUnavailable)?;
     let Json(body) = body.map_err(|_| ApiError::BadJson)?;
 
-    let improvement = improve_content(llm.as_ref(), &body.content, language)
+    let job = body.job_description.as_deref();
+    let improvement = improve_content(llm.as_ref(), &body.content, language, job)
         .await
         .map_err(|error| match error {
             ImproveError::NoText => ApiError::NoText,
             ImproveError::TooLong => ApiError::CvTooLong,
+            ImproveError::JobTooLong => ApiError::JobTooLong,
             ImproveError::Llm(error) => ApiError::Ai(error),
         })?;
     let usage = &improvement.usage;
@@ -54,6 +63,13 @@ pub(crate) async fn improve(
         improvement.proposals.len(),
         improvement.rejected.len()
     );
+    if let Some(matched) = &improvement.job_match {
+        println!(
+            "job match: score={} keywords={}",
+            matched.score,
+            matched.keywords.len()
+        );
+    }
     Ok(Json(improvement))
 }
 
@@ -154,6 +170,23 @@ mod tests {
         assert_eq!(json["rejected"][0]["reason"]["type"], "new_facts");
         assert_eq!(json["rejected"][0]["reason"]["terms"], json!(["AWS", "3"]));
         assert_eq!(json["usage"]["task"], "cv_improve");
+    }
+
+    #[tokio::test]
+    async fn matches_a_job_description() {
+        let body = json!({ "content": content(), "jobDescription": "Must know Rust." }).to_string();
+
+        let (status, json) = post(state(), "/api/cv/improve", &body).await;
+
+        assert_eq!(status, StatusCode::OK, "{json}");
+        assert_eq!(json["jobMatch"]["score"], 0);
+        assert_eq!(json["jobMatch"]["keywords"], json!([]));
+
+        let long = "x".repeat(cv_core::MAX_JOB_CHARS + 1);
+        let body = json!({ "content": content(), "jobDescription": long }).to_string();
+        let (status, json) = post(state(), "/api/cv/improve", &body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(json["error"]["code"], "job_too_long");
     }
 
     #[tokio::test]

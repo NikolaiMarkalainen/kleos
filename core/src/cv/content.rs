@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ruleset::{ContentCheckRule, Ruleset};
 use super::{Language, SectionError, Severity};
-use crate::util::text::contains_phrase;
+use crate::util::text::{contains_phrase, join_wrapped};
 
 /// Ids of the content checks the code runs; a test checks each is in the
 /// ruleset.
@@ -171,15 +171,26 @@ pub struct ContentFinding {
 pub(super) struct SourceText {
     /// Lowercase words separated by single spaces, with a space at each end.
     words: String,
+    /// The words of each line that starts with a bullet symbol.
+    bullet_lines: Vec<String>,
 }
+
+/// Symbols that start a bullet point.
+const BULLETS: &[char] = &[
+    '•', '●', '▪', '■', '◦', '‣', '∙', '·', '-', '–', '—', '*', '>', '➢', '✓',
+];
 
 impl SourceText {
     /// Builds the lookup text from the CV's lines, in reading order. A line
     /// ending in a hyphen is joined to the next ("develop-" + "ment").
     pub fn new<'a>(lines: impl IntoIterator<Item = &'a str>) -> Self {
         let mut joined = String::new();
+        let mut bullet_lines = Vec::new();
         for line in lines {
             let line = line.trim();
+            if line.starts_with(BULLETS) {
+                bullet_lines.push(words(line));
+            }
             match joined.strip_suffix('-') {
                 Some(stem) if line.starts_with(char::is_lowercase) => {
                     joined.truncate(stem.len());
@@ -190,7 +201,19 @@ impl SourceText {
         }
         Self {
             words: format!(" {} ", words(&joined)),
+            bullet_lines,
         }
+    }
+
+    /// Whether `value` starts a line that has a bullet symbol, so it is a
+    /// bullet point of its own rather than the rest of the one before it.
+    fn starts_bullet(&self, value: &str) -> bool {
+        let value = words(value);
+        !value.is_empty()
+            && self
+                .bullet_lines
+                .iter()
+                .any(|line| line.starts_with(&value) || value.starts_with(line.as_str()))
     }
 
     /// Whether every word of `value` appears in the CV, in the same order
@@ -204,12 +227,104 @@ impl SourceText {
 
 /// The words (runs of letters and digits) of `text`, lowercase, joined by
 /// single spaces.
-fn words(text: &str) -> String {
+pub(super) fn words(text: &str) -> String {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .map(str::to_lowercase)
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Every text value of the CV with its path, such as
+/// `experience[0].highlights[1]`, in CV order.
+pub(super) fn labelled_texts(content: &CvContent) -> Vec<(String, &str)> {
+    let mut out: Vec<(String, &str)> = Vec::new();
+    push(&mut out, "name".into(), &content.name);
+    push(&mut out, "headline".into(), &content.headline);
+    push(&mut out, "summary".into(), &content.summary);
+    let contact = &content.contact;
+    push(&mut out, "contact.email".into(), &contact.email);
+    push(&mut out, "contact.phone".into(), &contact.phone);
+    push(&mut out, "contact.location".into(), &contact.location);
+    push(&mut out, "contact.linkedin".into(), &contact.linkedin);
+    push_all(&mut out, "contact.websites", &contact.websites);
+    for (i, job) in content.experience.iter().enumerate() {
+        let path = format!("experience[{i}]");
+        push(&mut out, format!("{path}.title"), &job.title);
+        push(&mut out, format!("{path}.employer"), &job.employer);
+        push(&mut out, format!("{path}.location"), &job.location);
+        push(&mut out, format!("{path}.start"), &job.start);
+        push(&mut out, format!("{path}.end"), &job.end);
+        push_all(&mut out, &format!("{path}.highlights"), &job.highlights);
+    }
+    for (i, school) in content.education.iter().enumerate() {
+        let path = format!("education[{i}]");
+        push(
+            &mut out,
+            format!("{path}.qualification"),
+            &school.qualification,
+        );
+        push(&mut out, format!("{path}.institution"), &school.institution);
+        push(&mut out, format!("{path}.location"), &school.location);
+        push(&mut out, format!("{path}.start"), &school.start);
+        push(&mut out, format!("{path}.end"), &school.end);
+        push_all(&mut out, &format!("{path}.details"), &school.details);
+    }
+    push_all(&mut out, "skills", &content.skills);
+    for (i, language) in content.languages.iter().enumerate() {
+        push(
+            &mut out,
+            format!("languages[{i}].language"),
+            &language.language,
+        );
+        push(&mut out, format!("languages[{i}].level"), &language.level);
+    }
+    for (i, cert) in content.certifications.iter().enumerate() {
+        push(&mut out, format!("certifications[{i}].name"), &cert.name);
+        push(
+            &mut out,
+            format!("certifications[{i}].issuer"),
+            &cert.issuer,
+        );
+        push(&mut out, format!("certifications[{i}].date"), &cert.date);
+    }
+    for (i, project) in content.projects.iter().enumerate() {
+        push(&mut out, format!("projects[{i}].name"), &project.name);
+        push(&mut out, format!("projects[{i}].link"), &project.link);
+        push_all(
+            &mut out,
+            &format!("projects[{i}].highlights"),
+            &project.highlights,
+        );
+    }
+    for (i, section) in content.other_sections.iter().enumerate() {
+        push(
+            &mut out,
+            format!("otherSections[{i}].heading"),
+            &section.heading,
+        );
+        push_all(
+            &mut out,
+            &format!("otherSections[{i}].items"),
+            &section.items,
+        );
+    }
+    out
+}
+
+fn push<'a>(out: &mut Vec<(String, &'a str)>, path: String, value: &'a Option<String>) {
+    if let Some(value) = value {
+        out.push((path, value));
+    }
+}
+
+fn push_all<'a>(out: &mut Vec<(String, &'a str)>, path: &str, values: &'a [String]) {
+    out.extend(
+        values
+            .iter()
+            .enumerate()
+            .map(|(i, value)| (format!("{path}[{i}]"), value.as_str())),
+    );
 }
 
 /// Removes every value that is not in `source`, and every entry left with
@@ -297,7 +412,8 @@ impl Verifier<'_> {
         let Some(text) = value.take() else {
             return;
         };
-        let text = text.trim().to_string();
+        // Text the PDF wrapped over lines is one line in the CV's meaning.
+        let text = join_wrapped(&text);
         if text.is_empty() {
             return;
         }
@@ -311,14 +427,32 @@ impl Verifier<'_> {
         }
     }
 
-    /// Keeps the items of `values` that are in the CV.
+    /// Keeps the items of `values` that are in the CV, and joins an item
+    /// that is only the wrapped rest of the one before it back onto it.
     fn list(&mut self, values: &mut Vec<String>, path: &str) {
         let items = std::mem::take(values);
         for (index, item) in items.into_iter().enumerate() {
             let mut slot = Some(item);
             self.one(&mut slot, &format!("{path}[{index}]"));
-            values.extend(slot);
+            let Some(item) = slot else { continue };
+            match values.last_mut() {
+                Some(previous) if self.continues(previous, &item) => {
+                    previous.push(' ');
+                    previous.push_str(&item);
+                }
+                _ => values.push(item),
+            }
         }
+    }
+
+    /// Whether `item` is the rest of `previous`, split off at a line break:
+    /// it starts in lowercase, `previous` doesn't end a sentence, no bullet
+    /// symbol starts `item`, and the CV has the two right after each other.
+    fn continues(&self, previous: &str, item: &str) -> bool {
+        item.starts_with(char::is_lowercase)
+            && !previous.ends_with(['.', '!', '?', ':', ';'])
+            && !self.source.starts_bullet(item)
+            && self.source.contains(&format!("{previous} {item}"))
     }
 
     /// Verifies each entry with `verify_entry`, which returns whether the
@@ -495,6 +629,49 @@ mod tests {
         assert!(!source.contains("Hel"));
         assert!(!source.contains(" – "));
         assert!(!source.contains(""));
+    }
+
+    #[test]
+    fn verify_joins_text_the_pdf_wrapped() {
+        let source = SourceText::new([
+            "Engineer",
+            "• Built the billing service in Rust and moved",
+            "payments to the new provider",
+            "• cut cloud costs",
+            "• Led develop-",
+            "ment of the mobile app",
+        ]);
+        let mut content = CvContent {
+            summary: Some("Built the billing\nservice in Rust".into()),
+            experience: vec![ExperienceEntry {
+                title: Some("Engineer".into()),
+                highlights: vec![
+                    "Built the billing service in Rust and moved".into(),
+                    "payments to the new provider".into(),
+                    "cut cloud costs".into(),
+                    "Led develop-\nment of the mobile app".into(),
+                ],
+                ..ExperienceEntry::default()
+            }],
+            ..CvContent::default()
+        };
+
+        let removed = verify(&mut content, &source);
+
+        assert!(removed.is_empty(), "{removed:?}");
+        assert_eq!(
+            content.summary.as_deref(),
+            Some("Built the billing service in Rust")
+        );
+        assert_eq!(
+            content.experience[0].highlights,
+            [
+                "Built the billing service in Rust and moved payments to the new provider",
+                // Its own bullet point, though lowercase.
+                "cut cloud costs",
+                "Led development of the mobile app",
+            ]
+        );
     }
 
     #[test]
