@@ -110,4 +110,4 @@ These are not decided yet. Don't build anything that locks one in without asking
 
 ## Not in scope for now
 
-Cover letters, editing the original PDF in place, native desktop or mobile apps.
+Editing the original PDF in place, native desktop or mobile apps.

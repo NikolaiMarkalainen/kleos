@@ -108,7 +108,7 @@ impl IntoResponse for ApiError {
             Self::MissingJob => (
                 StatusCode::BAD_REQUEST,
                 "missing_job",
-                "send the job description in the form field `jobDescription`".to_string(),
+                "send the job description as `jobDescription`".to_string(),
             ),
             Self::AnswersTooLong => (
                 StatusCode::UNPROCESSABLE_ENTITY,

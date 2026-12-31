@@ -187,3 +187,80 @@ for (const width of [360, 1280]) {
     expect(scrollWidth).toBeLessThanOrEqual(width)
   })
 }
+
+for (const width of [360, 1280]) {
+  test(`makes a Finnish version and cover letters at ${width}px`, async ({ page }) => {
+    await page.addInitScript('window.print = () => {}')
+    await page.route('**/api/cv/extract**', (route) => route.fulfill({ json: organized }))
+    await page.route('**/api/cv/translate', (route) => {
+      const { items, to } = route.request().postDataJSON() as {
+        items: { path: string; text: string }[]
+        to: string
+      }
+      expect(to).toBe('fi')
+      expect(JSON.stringify(items)).not.toContain('jane@example.com')
+      return route.fulfill({
+        json: {
+          items: items.map((item) => ({
+            ...item,
+            text: item.text === 'Software Engineer' ? 'Ohjelmistokehittäjä' : item.text,
+            kept: item.text === 'Jan 2022',
+            toCheck: [],
+          })),
+          usage: {},
+        },
+      })
+    })
+    let sent: { jobDescription?: string; motivation?: string } = {}
+    await page.route('**/api/cv/cover-letter', (route) => {
+      sent = route.request().postDataJSON()
+      return route.fulfill({
+        json: {
+          fi: { subject: 'Hakemus', body: 'Hei,\n\nOsaan Rustia.\n\nTerveisin', toCheck: [] },
+          en: { subject: 'Application', body: 'Hello,\n\nI know Kafka.\n\nRegards', toCheck: ['Kafka'] },
+          usage: {},
+        },
+      })
+    })
+    const panel = await openEditor(page, width)
+    await panel.getByRole('button', { name: /Organize into fields/ }).click()
+
+    await page.getByRole('button', { name: /Create Finnish version/ }).click()
+    const preview = page.getByRole('article', { name: 'Resume preview' })
+    await expect(preview).toHaveAttribute('lang', 'fi')
+    await expect(preview).toContainText('Ohjelmistokehittäjä')
+    await expect(page.getByText('1 line to check')).toBeVisible()
+    await page.getByRole('radio', { name: 'English' }).first().check()
+    await expect(preview).toContainText('Software Engineer')
+    await expect(page.getByText('Your Finnish version matches this text.')).toBeVisible()
+
+    const letter = page.getByRole('region', { name: 'Cover letter' })
+    await expect(letter).toContainText('Paste a job ad')
+    await page.getByRole('textbox', { name: 'Job ad (optional)' }).fill('Rust developer')
+    await letter.getByRole('textbox', { name: /Why do you want/ }).fill('I like trains')
+    await letter.getByRole('button', { name: /Write cover letters/ }).click()
+    await expect(letter.getByRole('textbox', { name: 'Letter' })).toHaveValue(/I know Kafka/)
+    await expect(letter).toContainText('check these: Kafka')
+    expect(sent).toMatchObject({ jobDescription: 'Rust developer', motivation: 'I like trains' })
+
+    // Edits stay with their language, also after a reload.
+    await letter.getByRole('radio', { name: /Finnish/ }).check()
+    await letter.getByRole('textbox', { name: 'Subject' }).fill('Hakemus: kehittäjä')
+    await page.reload()
+    await letter.getByRole('radio', { name: /Finnish/ }).check()
+    await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue('Hakemus: kehittäjä')
+
+    const scrollWidth = await page.evaluate<number>('document.documentElement.scrollWidth')
+    expect(scrollWidth).toBeLessThanOrEqual(width)
+
+    // The letter's PDF has the letter only, then the resume prints again.
+    await letter.getByRole('button', { name: 'Save letter as PDF' }).click()
+    await page.emulateMedia({ media: 'print' })
+    await expect(page.getByRole('heading', { name: 'Hakemus: kehittäjä' })).toBeVisible()
+    await expect(preview).toBeHidden()
+    expect(await page.title()).toMatch(/_Cover_letter_FI$/)
+    await page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+    await expect(preview).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Hakemus: kehittäjä' })).toHaveCount(0)
+  })
+}

@@ -28,7 +28,9 @@ mod content;
 mod extract;
 mod improve;
 mod job_match;
+mod letter;
 mod ruleset;
+mod translate;
 mod trends;
 
 pub use content::{
@@ -41,6 +43,8 @@ pub use improve::{
     RejectedProposal, improve_content,
 };
 pub use job_match::{JobKeyword, JobMatch, Keyword, KeywordImportance, KeywordKind, MAX_JOB_CHARS};
+pub use letter::{CoverLetters, Letter, LetterRequest, write_letters};
+pub use translate::{TextItem, TranslatedItem, Translation, translate_texts};
 pub use trends::{IdeaFit, SkillIdea, Trends, TrendsError, suggest_skills};
 
 use serde::{Deserialize, Serialize};

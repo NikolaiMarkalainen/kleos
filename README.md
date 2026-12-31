@@ -4,6 +4,8 @@ Audits your CV for ATS compatibility and recruitment standards, and tailors it t
 
 - **Audit:** upload a PDF CV and see what applicant tracking systems (ATS) and recruiters will trip over.
 - **Tailor:** paste a job ad to see how well your CV matches it, and review suggested rewrites one by one.
+- **Finnish and English:** make a version of your CV in the other language, and a cover letter in both.
+- **Skills in demand:** search current job ads for skills that would suit you, each with its source.
 - **Fill in the blanks:** Kleos asks about what the job wants and your CV doesn't show. It never makes facts up.
 
 Kleos runs on your own computer and uses your own Claude subscription through [Claude Code](https://code.claude.com/docs/en/setup), so you don't need an API key. The AI steps send your CV and the job ad to Anthropic; the audit runs entirely on your computer.

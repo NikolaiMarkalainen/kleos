@@ -14,13 +14,14 @@ mod util;
 
 pub use cv::{
     Answer, Certification, Checklist, ContactDetails, ContactField, ContactFieldCheck,
-    ContentFinding, CvContent, CvSections, EducationEntry, ExperienceEntry, ExtractError,
-    Extraction, IdeaFit, Importance, ImproveError, ImproveOptions, Improvement, JobKeyword,
-    JobMatch, Keyword, KeywordImportance, KeywordKind, Language, LanguageSkill, MAX_JOB_CHARS,
-    OtherSection, Project, Proposal, ProposalQuestion, RejectReason, RejectedProposal,
-    RemovedValue, Section, SectionBlock, SectionCheck, SectionError, SectionKind, Severity,
-    SkillGroup, SkillIdea, SourceLine, Suggestion, SuggestionAction, Trends, TrendsError,
-    extract_content, improve_content, split_sections, suggest_skills,
+    ContentFinding, CoverLetters, CvContent, CvSections, EducationEntry, ExperienceEntry,
+    ExtractError, Extraction, IdeaFit, Importance, ImproveError, ImproveOptions, Improvement,
+    JobKeyword, JobMatch, Keyword, KeywordImportance, KeywordKind, Language, LanguageSkill, Letter,
+    LetterRequest, MAX_JOB_CHARS, OtherSection, Project, Proposal, ProposalQuestion, RejectReason,
+    RejectedProposal, RemovedValue, Section, SectionBlock, SectionCheck, SectionError, SectionKind,
+    Severity, SkillGroup, SkillIdea, SourceLine, Suggestion, SuggestionAction, TextItem,
+    TranslatedItem, Translation, Trends, TrendsError, extract_content, improve_content,
+    split_sections, suggest_skills, translate_texts, write_letters,
 };
 pub use pdf::{
     BoundingBox, ParsedPdf, PdfOptions, PdfPage, PdfParseError, TextBlock, TextLine, parse_pdf,

@@ -178,6 +178,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn translates_items_and_needs_a_job_for_a_letter() {
+        let llm = FakeProvider(json!({ "items": [{ "path": "a", "text": "Built it" }] }));
+        let state = AppState::new(Some(Arc::new(llm)), 5);
+        let body = json!({ "to": "en", "items": [{ "path": "a", "text": "Rakensi sen" },
+                                                  { "path": "b", "text": "Kesken" }] });
+
+        let (status, json) = post(state.clone(), "/api/cv/translate", &body.to_string()).await;
+
+        assert_eq!(status, StatusCode::OK, "{json}");
+        assert_eq!(json["items"][0]["text"], "Built it");
+        assert_eq!(json["items"][1]["kept"], true);
+
+        let body = json!({ "content": content(), "jobDescription": " " }).to_string();
+        let (status, json) = post(state, "/api/cv/cover-letter", &body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(json["error"]["code"], "missing_job");
+    }
+
+    #[tokio::test]
     async fn suggests_skills_in_demand() {
         let llm = FakeProvider(json!({ "ideas": [{
             "skill": "Kubernetes", "fit": "learn", "reason": "Asked for.",

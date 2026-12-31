@@ -5,21 +5,36 @@ import { resumeLanguages, type ResumeLanguage } from './language'
 
 type LanguagePickerProps = {
   language: ResumeLanguage
+  /** Whether it switches between two versions, instead of saying what the resume is in. */
+  hasVersions?: boolean
+  /** Another legend, when it picks something else than the resume's language. */
+  legend?: string
+  disabled?: boolean
   onChange: (language: ResumeLanguage) => void
 }
 
-/** Chooses the language the resume is written in, as a row of radio buttons. */
-export function LanguagePicker({ language, onChange }: LanguagePickerProps) {
+/** Chooses the language of the resume (or another text), as a row of radio buttons. */
+export function LanguagePicker({
+  language,
+  hasVersions = false,
+  legend,
+  disabled,
+  onChange,
+}: LanguagePickerProps) {
   const { t } = useTranslation('editor')
   const name = useId()
   const hintId = useId()
 
   return (
-    <fieldset aria-describedby={hintId}>
-      <legend className="text-lg font-semibold">{t('language.legend')}</legend>
-      <p id={hintId} className="mt-1 text-sm text-ink-200">
-        {t('language.hint')}
-      </p>
+    <fieldset aria-describedby={legend ? undefined : hintId} disabled={disabled}>
+      <legend className={legend ? 'sr-only' : 'text-lg font-semibold'}>
+        {legend ?? t('language.legend')}
+      </legend>
+      {!legend && (
+        <p id={hintId} className="mt-1 text-sm text-ink-200">
+          {hasVersions ? t('language.versionsHint') : t('language.hint')}
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         {resumeLanguages.map((option) => (
           <label

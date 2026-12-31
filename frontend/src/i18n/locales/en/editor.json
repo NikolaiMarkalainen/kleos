@@ -34,7 +34,8 @@
     "options": {
       "en": "English",
       "fi": "Finnish (Suomi)"
-    }
+    },
+    "versionsHint": "Each version has its own text: a change in one doesn't change the other."
   },
   "photo": {
     "heading": "Photo",
@@ -252,5 +253,47 @@
     "add": "I have this, add it",
     "addLabel": "I have this, add it: {{skill}}",
     "added": "✓ In your resume"
+  },
+  "versions": {
+    "languages": {
+      "en": "English",
+      "fi": "Finnish"
+    },
+    "intro": "Make a version in {{language}} too. Your name, email and phone number aren't sent.",
+    "undecided": "Decide on the suggested rewrites first: only accepted ones are translated.",
+    "create": "Create {{language}} version",
+    "working": "Translating into {{language}}. This can take a minute.",
+    "upToDate": "Your {{language}} version matches this text.",
+    "stale": "You changed this text after the {{language}} version was made. Updating replaces the whole {{language}} version, including your own edits there.",
+    "update": "Update {{language}} version",
+    "translated": "This version was translated from your original. Read it through before you send it.",
+    "notes_one": "{{count}} line to check",
+    "notes_other": "{{count}} lines to check",
+    "notesHint": "A line leaves this list when you edit it.",
+    "kept": "Not translated: the translation was missing or changed a number.",
+    "differs": "Different from the original: {{terms}}"
+  },
+  "letter": {
+    "heading": "Cover letter",
+    "intro": "Write a letter for the job ad above, in Finnish and English. It only uses your resume, your answers and what you write here.",
+    "needAd": "Paste a job ad under \"Tailor to a job\" first.",
+    "motivationLabel": "Why do you want this job? (optional)",
+    "motivationHint": "A sentence or two in your own words, in either language. Without it, the letter can't say why.",
+    "button": "Write cover letters",
+    "again": "Write new letters (replaces these)",
+    "working": "Writing both letters. This can take a minute.",
+    "stale": "The job ad has changed since these letters were written.",
+    "languageLegend": "Cover letter language",
+    "subject": "Subject",
+    "body": "Letter",
+    "bodyHint": "Your name is added at the end when you copy it or save it as PDF.",
+    "toCheck": "Not in your resume or the job ad, so check these: {{terms}}",
+    "print": "Save letter as PDF",
+    "copy": "Copy letter",
+    "copied": {
+      "done": "Copied.",
+      "failed": "Couldn't copy. Select the text and copy it yourself."
+    },
+    "fileName": "Cover_letter"
   }
 }

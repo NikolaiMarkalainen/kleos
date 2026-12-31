@@ -1,10 +1,12 @@
 import { useEffect, useId, useReducer, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Logo } from '../../components/Logo'
 import { PrimaryButton } from '../../components/PrimaryButton'
 import { SecondaryButton } from '../../components/SecondaryButton'
 import type { CvSections } from '../../types/cv'
 import { cn } from '../../utils/cn'
+import { documentTitle, printAs } from '../../utils/printAs'
 import { textareaRows } from '../../utils/textareaRows'
 import {
   draftFromSections,
@@ -18,13 +20,15 @@ import { editorReducer } from './review'
 import { EDITOR_HEADING_ID, fieldClasses, HEADER_FIELD_ID } from './fields'
 import { OrganizePanel } from './OrganizePanel'
 import { PhotoField } from './PhotoField'
-import { detectLanguage, headingName, headingNames, headingOptionLabel } from './language'
-import { LanguagePicker } from './LanguagePicker'
+import { detectLanguage, headingName, headingOptionLabel, type ResumeLanguage } from './language'
+import { LetterPanel } from './LetterPanel'
+import { LetterSheet } from './LetterSheet'
 import { PreviewPanel } from './PreviewPanel'
 import { loadDraft, saveDraft } from './savedDraft'
 import { SectionEditor } from './SectionEditor'
 import { TailorPanel } from './TailorPanel'
 import { TrendsPanel } from './TrendsPanel'
+import { VersionsPanel } from './VersionsPanel'
 
 type EditorScreenProps = {
   /** Which upload this is; a saved draft is only restored for the same one. */
@@ -33,6 +37,8 @@ type EditorScreenProps = {
   report: CvSections
   onBack: () => void
 }
+
+type PrintedLetter = { language: ResumeLanguage; date: Date }
 
 type Removed = { section: DraftSection; index: number }
 
@@ -50,6 +56,8 @@ export function EditorScreen({ reportId, fileName, report, onBack }: EditorScree
     (cv) => loadDraft(reportId) ?? draftFromSections(cv, detectLanguage(cv)),
   )
   const [removed, setRemoved] = useState<Removed | null>(null)
+  /** The cover letter that is being printed instead of the resume. */
+  const [printedLetter, setPrintedLetter] = useState<PrintedLetter | null>(null)
   const undoRef = useRef<HTMLButtonElement>(null)
   const headerId = HEADER_FIELD_ID
   const headerHintId = useId()
@@ -78,6 +86,21 @@ export function EditorScreen({ reportId, fileName, report, onBack }: EditorScree
     setRemoved(null)
   }
 
+  const personName = draft.header.split('\n')[0]
+
+  function printLetter(language: ResumeLanguage) {
+    // The letter must be on the page before the print dialog opens.
+    flushSync(() => setPrintedLetter({ language, date: new Date() }))
+    printAs(documentTitle(personName, t('letter.fileName'), language), () => setPrintedLetter(null))
+  }
+
+  // A running AI request belongs to one version: switching starts these panels afresh.
+  const versionKey = draft.otherVersion ? draft.language : 'only'
+  const letterResume =
+    draft.otherVersion && draft.otherVersion.language === printedLetter?.language
+      ? draft.otherVersion
+      : draft
+
   return (
     <div className="min-h-screen bg-ink-950 bg-grid text-ink-50 print:min-h-0 print:bg-none print:bg-white">
       <header className="sticky top-0 z-10 border-b border-ink-800 bg-ink-950/90 backdrop-blur print:hidden">
@@ -88,7 +111,7 @@ export function EditorScreen({ reportId, fileName, report, onBack }: EditorScree
             <span className="sm:hidden">{t('backShort')}</span>
             <span className="hidden sm:inline">{t('back')}</span>
           </SecondaryButton>
-          <PrimaryButton size="sm" onClick={() => window.print()}>
+          <PrimaryButton size="sm" onClick={() => printAs(documentTitle(personName, 'CV', draft.language))}>
             <span className="sm:hidden">{t('printShort')}</span>
             <span className="hidden sm:inline">{t('print')}</span>
           </PrimaryButton>
@@ -107,27 +130,44 @@ export function EditorScreen({ reportId, fileName, report, onBack }: EditorScree
           <p className="mt-3 max-w-2xl text-ink-200">{t('intro', { fileName })}</p>
         </div>
 
-        <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:items-start print:mt-0 print:block">
+        {printedLetter && draft.letters && (
+          <LetterSheet
+            letter={draft.letters[printedLetter.language]}
+            language={printedLetter.language}
+            date={printedLetter.date}
+            resume={letterResume}
+          />
+        )}
+
+        <div
+          className={cn(
+            'mt-8 grid gap-10 lg:grid-cols-2 lg:items-start print:mt-0',
+            printedLetter ? 'print:hidden' : 'print:block',
+          )}
+        >
           <div className="min-w-0 space-y-8 print:hidden">
-            <LanguagePicker
-              language={draft.language}
-              onChange={(language) =>
-                dispatch({ type: 'language', language, names: headingNames(language) })
-              }
-            />
+            <VersionsPanel draft={draft} dispatch={dispatch} />
 
-            <OrganizePanel reportId={reportId} draft={draft} dispatch={dispatch} />
+            {/* The PDF is in the original language, so only that version is sorted from it. */}
+            {!draft.translation && (
+              <OrganizePanel reportId={reportId} draft={draft} dispatch={dispatch} />
+            )}
 
-            <TailorPanel draft={draft} dispatch={dispatch} />
+            <TailorPanel key={`tailor-${versionKey}`} draft={draft} dispatch={dispatch} />
 
-            <TrendsPanel draft={draft} dispatch={dispatch} />
+            <LetterPanel draft={draft} dispatch={dispatch} onPrint={printLetter} />
 
-            <EditorSuggestions
-              suggestions={report.suggestions}
-              draft={draft}
-              dispatch={dispatch}
-              onAdd={add}
-            />
+            <TrendsPanel key={`trends-${versionKey}`} draft={draft} dispatch={dispatch} />
+
+            {/* The report is about the original's wording. */}
+            {!draft.translation && (
+              <EditorSuggestions
+                suggestions={report.suggestions}
+                draft={draft}
+                dispatch={dispatch}
+                onAdd={add}
+              />
+            )}
 
             <div>
               <label htmlFor={headerId} className={labelClasses}>
@@ -192,7 +232,7 @@ export function EditorScreen({ reportId, fileName, report, onBack }: EditorScree
             </section>
           </div>
 
-          <PreviewPanel draft={draft} dispatch={dispatch} />
+          <PreviewPanel key={`preview-${versionKey}`} draft={draft} dispatch={dispatch} />
         </div>
       </main>
     </div>

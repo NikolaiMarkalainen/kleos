@@ -11,16 +11,20 @@
 //! - `POST /api/cv/improve`: see [`improve`] (AI; limited per IP address).
 //! - `POST /api/cv/tailor`: see [`tailor`] (AI; limited per IP address).
 //! - `POST /api/cv/trends`: see [`trends`] (AI; limited per IP address).
+//! - `POST /api/cv/translate`: see [`translate`] (AI; limited per IP address).
+//! - `POST /api/cv/cover-letter`: see [`letter`] (AI; limited per IP address).
 
 pub mod cors;
 pub mod cv;
 pub mod error;
 pub mod extract;
 pub mod improve;
+pub mod letter;
 pub mod pdf;
 pub mod rate_limit;
 pub mod state;
 pub mod tailor;
+pub mod translate;
 pub mod trends;
 
 #[cfg(test)]
@@ -63,6 +67,8 @@ pub fn router_with<S: AsRef<str>>(
         .route("/api/cv/improve", post(improve::improve))
         .route("/api/cv/tailor", post(tailor::tailor_upload))
         .route("/api/cv/trends", post(trends::trends))
+        .route("/api/cv/translate", post(translate::translate))
+        .route("/api/cv/cover-letter", post(letter::cover_letter))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             rate_limit::limit,

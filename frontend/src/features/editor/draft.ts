@@ -10,6 +10,7 @@ import type {
 import type { SkillIdea } from '../../types/trends'
 import { suggestionKey } from '../upload/findings'
 import type { ResumeLanguage } from './language'
+import type { DraftLetters, TranslationInfo } from './versions'
 
 /**
  * The editable resume: plain text per section, in the user's own words.
@@ -91,6 +92,13 @@ export type ResumeDraft = {
   leftOut?: number
   /** Lines of the resume that the AI put in none of the fields, for the user to check. */
   missing?: string[]
+  /** The same resume in the other language, once the user made one. */
+  otherVersion?: ResumeDraft
+  /** Set when this version was translated from the other one. */
+  translation?: TranslationInfo
+  /** Why the user wants the job, in their own words, for the cover letters. */
+  motivation?: string
+  letters?: DraftLetters
   /** The draft as it was before the AI organized it, for undo. */
   beforeOrganize?: ResumeDraft
 }

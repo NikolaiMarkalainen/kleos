@@ -121,7 +121,7 @@ what to do.";
 
 /// Most answers accepted, and most characters in all of them together.
 const MAX_ANSWERS: usize = 40;
-const MAX_ANSWER_CHARS: usize = 10_000;
+pub(super) const MAX_ANSWER_CHARS: usize = 10_000;
 
 /// Added to the system prompt when no job description is sent.
 const NO_JOB_PROMPT: &str = "No job description is given: return an empty `keywords` list.";
@@ -578,7 +578,7 @@ fn review(
 /// digit (`40%`, `2023`), words with a capital after their first letter
 /// (`AWS`, `PostgreSQL`), and capitalized words that don't start a
 /// sentence (`Acme`, `Kubernetes`). "I" is not a fact.
-fn new_fact_terms(text: &str, source: &SourceText) -> Vec<String> {
+pub(super) fn new_fact_terms(text: &str, source: &SourceText) -> Vec<String> {
     let mut terms: Vec<String> = Vec::new();
     let mut sentence_start = true;
     for word in text.split_whitespace() {
@@ -613,7 +613,7 @@ const ROLE_CLAIMS: &[&[&str]] = &[
 
 /// Words of `text` that claim a role its source doesn't. Only a verb at the
 /// start of a sentence counts: "on my own computer" claims nothing.
-fn raised_roles(text: &str, source: &SourceText) -> Vec<String> {
+pub(super) fn raised_roles(text: &str, source: &SourceText) -> Vec<String> {
     let mut sentence_start = true;
     let mut raised = Vec::new();
     for word in text.split_whitespace() {
@@ -637,7 +637,7 @@ fn raised_roles(text: &str, source: &SourceText) -> Vec<String> {
 }
 
 /// Every text value of the CV.
-fn all_texts(content: &CvContent) -> Vec<&str> {
+pub(super) fn all_texts(content: &CvContent) -> Vec<&str> {
     labelled_texts(content)
         .into_iter()
         .map(|(_, text)| text)
@@ -678,7 +678,12 @@ fn path_order(path: &str) -> (u8, usize, usize) {
 }
 
 /// The whole input for the model, each part marked as data.
-fn prompt_text(items: &str, answers: &[Answer], job: Option<&str>, keywords: &[Keyword]) -> String {
+pub(super) fn prompt_text(
+    items: &str,
+    answers: &[Answer],
+    job: Option<&str>,
+    keywords: &[Keyword],
+) -> String {
     let mut out = format!("<cv>\n{items}\n</cv>");
     if !answers.is_empty() {
         out.push_str("\n\n<answers>\n");
@@ -712,7 +717,7 @@ fn prompt_text(items: &str, answers: &[Answer], job: Option<&str>, keywords: &[K
 }
 
 /// The CV as numbered items for the model.
-fn prompt_items(content: &CvContent) -> String {
+pub(super) fn prompt_items(content: &CvContent) -> String {
     let none = "(none)";
     let mut out = String::new();
     let mut line = |key: &str, value: &str| {

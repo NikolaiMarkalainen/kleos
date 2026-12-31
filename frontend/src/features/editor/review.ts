@@ -2,6 +2,7 @@ import type { ImproveAnswer, Improvement, JobMatch } from '../../types/improve'
 import { bulletLines, type ContentTarget } from './content'
 import { draftReducer, type DraftAction, type ResumeDraft } from './draft'
 import { headingName } from './language'
+import { keepApplication, versionReducer, type VersionAction } from './versions'
 
 export type ReviewStatus = 'open' | 'accepted' | 'rejected'
 
@@ -47,7 +48,7 @@ export type ReviewAction =
   /** Back to undecided; an accepted proposal's original text is put back. */
   | { type: 'undoReview'; id: string }
 
-export type EditorAction = DraftAction | ReviewAction
+export type EditorAction = DraftAction | ReviewAction | VersionAction
 
 /** The improve answer as a review, each proposal tied to its place in the draft. */
 export function reviewFrom(
@@ -261,9 +262,14 @@ export function reviewReducer(draft: ResumeDraft, action: ReviewAction): ResumeD
 
 const reviewTypes = new Set<string>(['jobAd', 'review', 'answer', 'accept', 'acceptAll', 'reject', 'undoReview'])
 
-/** The editor's reducer: draft changes plus review decisions. */
+const versionTypes = new Set<string>(['addVersion', 'switchVersion', 'motivation', 'letters', 'letter'])
+
+/** The editor's reducer: draft changes, review decisions, language versions and letters. */
 export function editorReducer(draft: ResumeDraft, action: EditorAction): ResumeDraft {
-  return reviewTypes.has(action.type)
-    ? reviewReducer(draft, action as ReviewAction)
-    : draftReducer(draft, action as DraftAction)
+  if (versionTypes.has(action.type)) return versionReducer(draft, action as VersionAction)
+  if (reviewTypes.has(action.type)) return reviewReducer(draft, action as ReviewAction)
+  const next = draftReducer(draft, action as DraftAction)
+  return action.type === 'organize' || action.type === 'undoOrganize'
+    ? keepApplication(draft, next)
+    : next
 }
