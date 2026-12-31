@@ -107,6 +107,35 @@ describe('TailorPanel', () => {
     expect(review).toHaveTextContent('2 of 2 reviewed')
   })
 
+  it('previews the resume with every suggestion applied, and accepts them all at once', async () => {
+    mockApi()
+    const { user, tailor } = await organized()
+    const bullet = 'Built the billing service'
+    const summary = 'Software engineer with TypeScript, React and Rust.'
+    expect(screen.queryByRole('radio', { name: 'With suggestions' })).not.toBeInTheDocument()
+    await user.click(within(tailor).getByRole('button', { name: 'Suggest rewrites' }))
+
+    // Shown right away and marked, but not in the resume yet.
+    expect(await screen.findByRole('radio', { name: 'With suggestions' })).toBeChecked()
+    const panel = screen.getByRole('region', { name: 'Preview' })
+    expect(within(panel).getByText(bullet, { selector: 'mark' })).toBeInTheDocument()
+    expect(within(panel).getByText(summary, { selector: 'mark' })).toBeInTheDocument()
+    const highlights = screen.getAllByRole('textbox', { name: 'Highlights' })[0]
+    expect(highlights).toHaveValue('I built the billing service\nCut page load time by 35%')
+
+    await user.click(screen.getByRole('radio', { name: 'Your version' }))
+    expect(within(panel).queryByText(bullet)).not.toBeInTheDocument()
+    expect(within(panel).getByText('I built the billing service')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'With suggestions' }))
+    await user.click(within(panel).getByRole('button', { name: 'Accept all 2' }))
+    expect(highlights).toHaveValue('Built the billing service\nCut page load time by 35%')
+    expect(within(panel).getByText(summary)).toBeInTheDocument()
+    expect(panel.querySelector('mark')).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'With suggestions' })).not.toBeInTheDocument()
+    expect(tailor).toHaveTextContent('2 of 2 reviewed')
+  })
+
   it('asks for missing facts and goes to the text', async () => {
     mockApi()
     const { user, tailor } = await organized()
@@ -142,6 +171,24 @@ describe('TailorPanel', () => {
     // Not asked again, but still there to change.
     expect(await within(tailor).findByRole('textbox', { name: /How many customers/ })).toHaveValue('About 200')
     expect(within(tailor).queryByRole('textbox', { name: /Kubernetes/ })).not.toBeInTheDocument()
+  })
+
+  it('measures the same ad against the same keywords, and a new ad against new ones', async () => {
+    const fetchMock = mockApi()
+    const { user, tailor } = await organized()
+    const sent = (call: number) =>
+      JSON.parse(String((fetchMock.mock.calls[call] as unknown as [string, RequestInit])[1].body))
+    const ad = within(tailor).getByRole('textbox', { name: 'Job ad (optional)' })
+
+    await user.type(ad, 'We need Kubernetes')
+    await user.click(within(tailor).getByRole('button', { name: /Check match/ }))
+    await user.click(await within(tailor).findByRole('button', { name: 'Check again' }))
+    expect(sent(1).keywords).toBeUndefined()
+    expect(sent(2).keywords.map((k: { term: string }) => k.term)).toContain('Kubernetes')
+
+    await user.type(ad, ' and Go')
+    await user.click(await within(tailor).findByRole('button', { name: 'Check again' }))
+    expect(sent(3).keywords).toBeUndefined()
   })
 
   it('says how to sign in to the local AI', async () => {

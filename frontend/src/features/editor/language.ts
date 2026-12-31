@@ -19,12 +19,34 @@ export function headingNames(language: ResumeLanguage) {
   >
 }
 
+/** Words that are common in resumes of one language and not used in the other. */
+const typicalWords: Record<ResumeLanguage, ReadonlySet<string>> = {
+  en: new Set(
+    'and the of with for to in from by at as experience education skills summary languages projects references present'.split(
+      ' ',
+    ),
+  ),
+  fi: new Set(
+    'ja sekä tai on oli joka jossa olen kanssa että mm koulutus kokemus työkokemus osaaminen profiili kielitaito projektit suosittelijat nykyhetki tehtävät suomi englanti'.split(
+      ' ',
+    ),
+  ),
+}
+
 /**
- * The language the uploaded resume is written in, as the backend recognized it from its
- * headings (it knows many more of them than the standard names here). The user can change it.
+ * The language the uploaded resume is written in, told by its typical words. English when
+ * unclear. (`cv.language` is the language of the feedback, not of the resume.) The user can
+ * change it.
  */
 export function detectLanguage(cv: CvSections): ResumeLanguage {
-  return (resumeLanguages as readonly string[]).includes(cv.language) ? cv.language : 'en'
+  const lines = [
+    ...cv.header.flatMap((block) => block.lines),
+    ...cv.sections.flatMap((s) => [s.heading, ...s.blocks.flatMap((block) => block.lines)]),
+  ]
+  const words = lines.flatMap((line) => line.text.toLowerCase().match(/\p{L}+/gu) ?? [])
+  const count = (language: ResumeLanguage) =>
+    words.filter((word) => typicalWords[language].has(word)).length
+  return count('fi') > count('en') ? 'fi' : 'en'
 }
 
 /**

@@ -2,11 +2,12 @@
 //!
 //! The request body is JSON: `{ "content": CvContent, "jobDescription"?:
 //! string,
-//! "answers"?: [{ path, question, answer }] }`: the `content` from `POST /api/cv/extract` (with any edits the
+//! "answers"?: [{ path, question, answer }], "keywords"?: [Keyword] }`: the `content` from `POST /api/cv/extract` (with any edits the
 //! user made) and, optionally, the text of a job ad. With a job ad, the
 //! proposals are tailored to it and `jobMatch` says which of its ATS
 //! keywords the CV has. `answers` are the user's answers to earlier
-//! `questions`: facts the proposals may use. The optional `lang`
+//! `questions`: facts the proposals may use. `keywords` (from an earlier
+//! `jobMatch` for the same job ad) measures the CV against the same list again. The optional `lang`
 //! query parameter (`en` or `fi`) sets the language of reasons and
 //! questions. Responds `200` with [`Improvement`]: proposals (original and
 //! proposed text, reason, the items it is based on), questions about
@@ -18,7 +19,9 @@
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Query, State};
-use cv_core::{Answer, CvContent, ImproveError, Improvement, improve_content};
+use cv_core::{
+    Answer, CvContent, ImproveError, ImproveOptions, Improvement, Keyword, improve_content,
+};
 use serde::Deserialize;
 
 use crate::cv::SectionsQuery;
@@ -37,6 +40,9 @@ pub(crate) struct ImproveBody {
     /// The user's answers to earlier questions.
     #[serde(default)]
     answers: Vec<Answer>,
+    /// The job ad's keywords from an earlier `jobMatch`.
+    #[serde(default)]
+    keywords: Vec<Keyword>,
 }
 
 pub(crate) async fn improve(
@@ -48,8 +54,12 @@ pub(crate) async fn improve(
     let llm = state.llm.clone().ok_or(ApiError::AiUnavailable)?;
     let Json(body) = body.map_err(|_| ApiError::BadJson)?;
 
-    let job = body.job_description.as_deref();
-    let improvement = improve_content(llm.as_ref(), &body.content, language, job, &body.answers)
+    let options = ImproveOptions {
+        job_description: body.job_description.as_deref(),
+        answers: &body.answers,
+        keywords: &body.keywords,
+    };
+    let improvement = improve_content(llm.as_ref(), &body.content, language, options)
         .await
         .map_err(ApiError::from)?;
     log_usage(&improvement);
@@ -165,6 +175,22 @@ mod tests {
             })))),
             5,
         )
+    }
+
+    #[tokio::test]
+    async fn suggests_skills_in_demand() {
+        let llm = FakeProvider(json!({ "ideas": [{
+            "skill": "Kubernetes", "fit": "learn", "reason": "Asked for.",
+            "relatedSkill": "Rust", "sourceTitle": "Ad", "sourceUrl": "https://example.com"
+        }] }));
+        let body = json!({ "content": content(), "jobKeywords": ["Linux"] }).to_string();
+
+        let state = AppState::new(Some(Arc::new(llm)), 5);
+        let (status, json) = post(state, "/api/cv/trends?lang=fi", &body).await;
+
+        assert_eq!(status, StatusCode::OK, "{json}");
+        assert_eq!(json["ideas"][0]["fit"], "learn");
+        assert_eq!(json["ideas"][0]["sourceUrl"], "https://example.com");
     }
 
     #[tokio::test]

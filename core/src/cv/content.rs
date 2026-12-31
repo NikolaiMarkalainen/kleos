@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ruleset::{ContentCheckRule, Ruleset};
 use super::{Language, SectionError, Severity};
-use crate::util::text::{contains_phrase, join_wrapped};
+use crate::util::text::{contains_phrase, join_wrapped, same_word};
 
 /// Ids of the content checks the code runs; a test checks each is in the
 /// ruleset.
@@ -47,6 +47,11 @@ pub struct CvContent {
     pub education: Vec<EducationEntry>,
     /// Each skill, tool or technology listed, one per item, as written.
     pub skills: Vec<String>,
+    /// The skills under their labels, when the CV groups them ("Frontend:
+    /// React, Redux"). Otherwise empty.
+    #[serde(default)]
+    #[schemars(required)]
+    pub skill_groups: Vec<SkillGroup>,
     pub languages: Vec<LanguageSkill>,
     pub certifications: Vec<Certification>,
     pub projects: Vec<Project>,
@@ -103,6 +108,16 @@ pub struct EducationEntry {
     pub details: Vec<String>,
 }
 
+/// Skills listed under a label of their own.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillGroup {
+    /// The label as written, without the colon, e.g. "Cloud & DevOps".
+    pub name: Option<String>,
+    /// Each skill in the group, one per item, as written.
+    pub skills: Vec<String>,
+}
+
 /// A language and how well the person knows it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -126,6 +141,8 @@ pub struct Certification {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
+    /// The whole title line as written, with any technologies listed on it
+    /// ("Shop | React, Go").
     pub name: Option<String>,
     /// A web address for the project, as written.
     pub link: Option<String>,
@@ -170,11 +187,16 @@ pub struct ContentFinding {
 /// The CV's text, normalized for looking up values in it.
 pub(super) struct SourceText {
     /// Lowercase words separated by single spaces, with a space at each end.
+    /// [`LINE_HYPHEN`] stands where a hyphen ended a line.
     words: String,
     /// The words of each line known to start an item of its own: it has a
     /// bullet symbol, or was added with [`Self::with_item_starts`].
     item_starts: Vec<String>,
 }
+
+/// Marks a hyphen at a line end. It may split one word ("develop-" + "ment")
+/// or belong there ("mobiili-" + "sovelluksen"); both readings count.
+const LINE_HYPHEN: char = '\u{AD}';
 
 /// Symbols that start a bullet point.
 const BULLETS: &[char] = &[
@@ -183,7 +205,7 @@ const BULLETS: &[char] = &[
 
 impl SourceText {
     /// Builds the lookup text from the CV's lines, in reading order. A line
-    /// ending in a hyphen is joined to the next ("develop-" + "ment").
+    /// ending in a hyphen is joined to the next with a [`LINE_HYPHEN`].
     pub fn new<'a>(lines: impl IntoIterator<Item = &'a str>) -> Self {
         let mut joined = String::new();
         let mut item_starts = Vec::new();
@@ -195,13 +217,14 @@ impl SourceText {
             match joined.strip_suffix('-') {
                 Some(stem) if line.starts_with(char::is_lowercase) => {
                     joined.truncate(stem.len());
+                    joined.push(LINE_HYPHEN);
                 }
                 _ => joined.push(' '),
             }
             joined.push_str(line);
         }
         Self {
-            words: format!(" {} ", words(&joined)),
+            words: format!(" {} ", source_words(&joined)),
             item_starts,
         }
     }
@@ -229,8 +252,52 @@ impl SourceText {
     /// are ignored; a value without any letters or digits never matches.
     pub fn contains(&self, value: &str) -> bool {
         let value = words(value);
-        !value.is_empty() && self.words.contains(&format!(" {value} "))
+        !value.is_empty()
+            && self
+                .words
+                .match_indices(' ')
+                .any(|(at, _)| starts_with_words(&self.words[at + 1..], &value))
     }
+
+    /// Like [`Self::contains`], but each word may be in another form
+    /// ("Linuxista" for "Linux", "APIs" for "API").
+    pub fn contains_form(&self, value: &str) -> bool {
+        let value = words(value);
+        let value: Vec<&str> = value.split_whitespace().collect();
+        !value.is_empty()
+            && ["", " "].iter().any(|hyphen| {
+                let own = self.words.replace(LINE_HYPHEN, hyphen);
+                let own: Vec<&str> = own.split_whitespace().collect();
+                own.windows(value.len())
+                    .any(|window| window.iter().zip(&value).all(|(a, b)| same_word(a, b)))
+            })
+    }
+}
+
+/// Whether `source` starts with the whole words of `value`, reading each
+/// [`LINE_HYPHEN`] as nothing or as a space.
+fn starts_with_words(source: &str, value: &str) -> bool {
+    let mut source = source.chars();
+    let mut value = value.chars().peekable();
+    while value.peek().is_some() {
+        match source.next() {
+            Some(LINE_HYPHEN) => {
+                value.next_if_eq(&' ');
+            }
+            Some(c) if value.next() == Some(c) => {}
+            _ => return false,
+        }
+    }
+    source.next() == Some(' ')
+}
+
+/// Like [`words`], but keeps each [`LINE_HYPHEN`] inside a word.
+fn source_words(text: &str) -> String {
+    text.split(|c: char| !c.is_alphanumeric() && c != LINE_HYPHEN)
+        .map(|word| word.trim_matches(LINE_HYPHEN).to_lowercase())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The words (runs of letters and digits) of `text`, lowercase, joined by
@@ -375,6 +442,16 @@ pub(super) fn verify(content: &mut CvContent, source: &SourceText) -> Vec<Remove
         entry.qualification.is_some() || entry.institution.is_some()
     });
     check.list(&mut content.skills, "skills");
+    check.entries(
+        &mut content.skill_groups,
+        "skillGroups",
+        |check, entry, path| {
+            check.one(&mut entry.name, &format!("{path}.name"));
+            check.list(&mut entry.skills, &format!("{path}.skills"));
+            !entry.skills.is_empty()
+        },
+    );
+    list_every_skill_once(content);
     check.entries(&mut content.languages, "languages", |check, entry, path| {
         check.one(&mut entry.language, &format!("{path}.language"));
         check.one(&mut entry.level, &format!("{path}.level"));
@@ -406,6 +483,61 @@ pub(super) fn verify(content: &mut CvContent, source: &SourceText) -> Vec<Remove
         },
     );
     check.removed
+}
+
+/// Makes `skills` hold every skill once, also those listed in groups.
+fn list_every_skill_once(content: &mut CvContent) {
+    let grouped = content.skill_groups.iter().flat_map(|group| &group.skills);
+    let mut all: Vec<String> = Vec::new();
+    for skill in content.skills.iter().chain(grouped) {
+        // Not `words`: "C", "C++" and "C#" are different skills.
+        if !all.iter().any(|s| s.to_lowercase() == skill.to_lowercase()) {
+            all.push(skill.clone());
+        }
+    }
+    content.skills = all;
+}
+
+/// The CV's lines that are in none of the fields of `content`, so that
+/// nothing goes missing unnoticed. Lines next to each other are joined. A
+/// line counts as there when at least half of it, in one piece, is.
+pub(super) fn missing_lines<'a>(
+    lines: impl IntoIterator<Item = &'a str>,
+    content: &CvContent,
+) -> Vec<String> {
+    let mut kept = String::new();
+    for (_, text) in labelled_texts(content) {
+        kept.push_str(text);
+        kept.push(' ');
+    }
+    for group in &content.skill_groups {
+        for text in group.name.iter().chain(&group.skills) {
+            kept.push_str(text);
+            kept.push(' ');
+        }
+    }
+    let kept = format!(" {} ", words(&kept));
+
+    let mut missing: Vec<String> = Vec::new();
+    let mut open = false;
+    for line in lines {
+        let own = words(line);
+        let own: Vec<&str> = own.split_whitespace().collect();
+        let found = own.len() < 2
+            || own
+                .windows(own.len().div_ceil(2))
+                .any(|part| kept.contains(&format!(" {} ", part.join(" "))));
+        match missing.last_mut() {
+            _ if found => {}
+            Some(previous) if open => {
+                previous.push('\n');
+                previous.push_str(line);
+            }
+            _ => missing.push(line.to_string()),
+        }
+        open = !found;
+    }
+    missing.iter().map(|lines| join_wrapped(lines)).collect()
 }
 
 struct Verifier<'a> {
@@ -605,6 +737,82 @@ mod tests {
 
     fn rules() -> &'static Ruleset {
         super::super::ruleset::rules().expect("ruleset loads")
+    }
+
+    #[test]
+    fn a_hyphen_at_a_line_end_may_stay_or_go() {
+        let source = SourceText::new([
+            "rakensi mobiili-",
+            "sovelluksen ja Java-",
+            "palvelun sekä develop-",
+            "ment work",
+        ]);
+
+        assert!(source.contains("rakensi mobiili-sovelluksen ja Java-palvelun"));
+        assert!(source.contains("sekä development work"));
+        assert!(source.contains_form("Java"));
+        assert!(!source.contains("rakensi mobiili"), "half a word");
+        assert!(!source.contains("ment work"), "half a word");
+        assert!(!source.contains("mobiili sovellus"));
+    }
+
+    #[test]
+    fn lists_grouped_skills_once_and_keeps_the_groups() {
+        let source = SourceText::new(["Languages: C++, C#, Go", "Backend: Go, SQL"]);
+        let group = |name: &str, skills: &[&str]| SkillGroup {
+            name: Some(name.into()),
+            skills: skills.iter().map(|s| s.to_string()).collect(),
+        };
+        let mut content = CvContent {
+            skill_groups: vec![
+                group("Languages", &["C++", "C#", "Go"]),
+                group("Backend", &["Go", "SQL", "Kafka"]),
+                group("Cloud", &["AWS"]),
+            ],
+            ..CvContent::default()
+        };
+
+        let removed = verify(&mut content, &source);
+
+        assert_eq!(content.skills, ["C++", "C#", "Go", "SQL"]);
+        assert_eq!(
+            content.skill_groups,
+            [
+                group("Languages", &["C++", "C#", "Go"]),
+                group("Backend", &["Go", "SQL"])
+            ]
+        );
+        assert_eq!(removed.len(), 3, "{removed:?}");
+    }
+
+    #[test]
+    fn reports_lines_that_are_in_no_field() {
+        let content = CvContent {
+            experience: vec![ExperienceEntry {
+                title: Some("Developer".into()),
+                employer: Some("Acme".into()),
+                highlights: vec!["Built the portal in React".into()],
+                ..ExperienceEntry::default()
+            }],
+            ..CvContent::default()
+        };
+
+        let missing = missing_lines(
+            [
+                "Developer, Acme",
+                "Built the portal",
+                "in React",
+                "Led a team of four and the road-",
+                "map of the product",
+                "Page",
+            ],
+            &content,
+        );
+
+        assert_eq!(
+            missing,
+            ["Led a team of four and the roadmap of the product"]
+        );
     }
 
     #[test]

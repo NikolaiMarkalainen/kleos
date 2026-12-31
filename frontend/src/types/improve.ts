@@ -30,12 +30,16 @@ export type KeywordKind =
   | 'other'
 
 export type JobKeyword = {
-  /** As the job ad writes it. */
+  /** In its basic form, e.g. "Linux". */
   term: string
+  /** As the job ad writes it, e.g. "Linuxista". */
+  quote?: string
+  aliases?: string[]
+  equivalents?: string[]
   kind: KeywordKind
   importance: 'required' | 'preferred'
   found: boolean
-  /** The resume's own spelling, when it differs from the job ad's. */
+  /** The resume's own spelling of the same name, when it differs from the job ad's. */
   matchedAs: string | null
   foundIn: string[]
 }
@@ -69,6 +73,8 @@ export type ImproveRequest = {
   content: CvContent
   jobDescription?: string
   answers?: ImproveAnswer[]
+  /** The job ad's keywords from an earlier match, so that scores can be compared. */
+  keywords?: JobKeyword[]
 }
 
 /** Longest job ad the API takes. */

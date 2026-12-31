@@ -72,7 +72,16 @@
   "preview": {
     "heading": "Preview",
     "label": "Resume preview",
-    "emptySection": "Nothing here yet."
+    "emptySection": "Nothing here yet.",
+    "viewLegend": "Which version to preview",
+    "views": {
+      "suggested": "With suggestions",
+      "current": "Your version"
+    },
+    "suggestedHint_one": "{{count}} suggestion is shown in green. It isn't in your resume, or in the PDF, until you accept it.",
+    "suggestedHint_other": "{{count}} suggestions are shown in green. They aren't in your resume, or in the PDF, until you accept them.",
+    "acceptAll_one": "Accept {{count}} suggestion",
+    "acceptAll_other": "Accept all {{count}}"
   },
   "organize": {
     "heading": "Sort into fields",
@@ -86,6 +95,8 @@
     "done": "Organized into fields. Check each entry: the AI can misread a layout.",
     "leftOut_one": "We left out {{count}} item the AI suggested that we couldn't find in your resume.",
     "leftOut_other": "We left out {{count}} items the AI suggested that we couldn't find in your resume.",
+    "missing_one": "{{count}} part of your resume isn't in the fields below. Copy it in if it matters:",
+    "missing_other": "{{count}} parts of your resume aren't in the fields below. Copy in what matters:",
     "undo": "Undo organizing",
     "errors": {
       "ai_unavailable": "Organizing with AI isn't available right now. You can keep editing the text yourself.",
@@ -224,5 +235,22 @@
       "undo": "Undo",
       "changed": "You've changed this text since, so it can't be swapped in. Edit it yourself or reject it."
     }
+  },
+  "trends": {
+    "heading": "Skills in demand",
+    "intro": "Search the web for skills employers ask for now that would suit you. Only your skills, job titles and the job ad's keywords are used in the search, not your name or employers.",
+    "button": "Find skills in demand",
+    "again": "Search again",
+    "working": "Searching job ads and reports… This can take up to a minute.",
+    "none": "We found nothing new that suits your resume.",
+    "groups": {
+      "may_have": "You may already have these",
+      "learn": "Worth learning"
+    },
+    "buildsOn": "Builds on {{skill}}.",
+    "source": "Source: {{title}}",
+    "add": "I have this, add it",
+    "addLabel": "I have this, add it: {{skill}}",
+    "added": "✓ In your resume"
   }
 }

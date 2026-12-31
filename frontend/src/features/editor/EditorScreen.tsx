@@ -20,10 +20,11 @@ import { OrganizePanel } from './OrganizePanel'
 import { PhotoField } from './PhotoField'
 import { detectLanguage, headingName, headingNames, headingOptionLabel } from './language'
 import { LanguagePicker } from './LanguagePicker'
-import { ResumePreview } from './ResumePreview'
+import { PreviewPanel } from './PreviewPanel'
 import { loadDraft, saveDraft } from './savedDraft'
 import { SectionEditor } from './SectionEditor'
 import { TailorPanel } from './TailorPanel'
+import { TrendsPanel } from './TrendsPanel'
 
 type EditorScreenProps = {
   /** Which upload this is; a saved draft is only restored for the same one. */
@@ -119,6 +120,8 @@ export function EditorScreen({ reportId, fileName, report, onBack }: EditorScree
 
             <TailorPanel draft={draft} dispatch={dispatch} />
 
+            <TrendsPanel draft={draft} dispatch={dispatch} />
+
             <EditorSuggestions
               suggestions={report.suggestions}
               draft={draft}
@@ -189,22 +192,7 @@ export function EditorScreen({ reportId, fileName, report, onBack }: EditorScree
             </section>
           </div>
 
-          <section
-            aria-labelledby="editor-preview-heading"
-            className="min-w-0 lg:sticky lg:top-24 print:static"
-          >
-            <h2 id="editor-preview-heading" className="text-lg font-semibold print:hidden">
-              {t('preview.heading')}
-            </h2>
-            {/* On wide screens the preview stays in view and scrolls on its own when the resume is long. */}
-            <div
-              tabIndex={0}
-              aria-labelledby="editor-preview-heading"
-              className="mt-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto lg:overscroll-contain print:mt-0 print:max-h-none print:overflow-visible"
-            >
-              <ResumePreview draft={draft} />
-            </div>
-          </section>
+          <PreviewPanel draft={draft} dispatch={dispatch} />
         </div>
       </main>
     </div>

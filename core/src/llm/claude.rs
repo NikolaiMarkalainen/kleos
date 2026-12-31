@@ -111,6 +111,12 @@ impl ClaudeProvider {
 
 impl LlmProvider for ClaudeProvider {
     fn complete_json(&self, request: JsonRequest) -> LlmFuture<'_> {
+        if request.web_search {
+            // Without a search, trends would be guesses from old training data.
+            return Box::pin(async {
+                Err(LlmError::Failed("web search needs Claude Code".into()))
+            });
+        }
         Box::pin(self.call(request))
     }
 }

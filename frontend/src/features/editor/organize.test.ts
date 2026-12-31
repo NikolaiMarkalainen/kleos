@@ -1,5 +1,6 @@
 import { cvSections, section } from '../../test/cvFixtures'
 import { extraction } from '../../test/extractFixtures'
+import { contentFromDraft, stillMissing } from './content'
 import { draftFromSections, isEntryFindingResolved } from './draft'
 import { draftFromExtraction } from './organize'
 
@@ -59,6 +60,47 @@ describe('draftFromExtraction', () => {
     expect(draft.leftOut).toBe(1)
     // What the AI made up is never in the draft.
     expect(JSON.stringify(draft.sections)).not.toContain('Led a team of 50')
+  })
+
+  it('keeps skill groups as labelled lines, and sends the skills without the labels', () => {
+    const base = extraction()
+    const draft = draftFromExtraction(
+      extraction({
+        content: {
+          ...base.content,
+          skills: ['React', 'AWS (EC2, S3)', 'Docker', 'Git'],
+          skillGroups: [
+            { name: 'Frontend', skills: ['React'] },
+            { name: 'Cloud & DevOps', skills: ['AWS (EC2, S3)', 'Docker'] },
+          ],
+        },
+      }),
+      previous(),
+    )
+    const skills = draft.sections.find((s) => s.kind === 'skills')
+    expect(skills?.body).toBe('Frontend: React\nCloud & DevOps: AWS (EC2, S3), Docker\nGit')
+    expect(contentFromDraft(draft).content.skills).toEqual([
+      'React',
+      'AWS (EC2, S3)',
+      'Docker',
+      'Git',
+    ])
+  })
+
+  it('leaves the skills above the jobs when the resume had them there', () => {
+    const before = draftFromSections(
+      cvSections({ sections: [section('skills', 'Skills', []), section('experience', 'Work', [])] }),
+      'en',
+    )
+    const kinds = draftFromExtraction(extraction(), before).sections.map((s) => s.kind)
+    expect(kinds.slice(0, 2)).toEqual(['skills', 'experience'])
+  })
+
+  it('keeps lines that are in no field until the user adds them', () => {
+    const draft = draftFromExtraction(extraction({ missing: ['Led a team of four'] }), previous())
+    expect(stillMissing(draft)).toEqual(['Led a team of four'])
+    const added = { ...draft, header: `${draft.header}\nled a team of four.` }
+    expect(stillMissing(added)).toEqual([])
   })
 
   it('ties each finding to its entry, and a bullet finding to that bullet', () => {

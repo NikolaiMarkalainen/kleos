@@ -58,6 +58,8 @@ export function TailorPanel({ draft, dispatch }: TailorPanelProps) {
     const { content, targets } = contentFromDraft(draft)
     const ad = jobAd.trim() || null
     const answers = answersToSend(draft, targets)
+    // The same ad is measured against the same keywords every time.
+    const keywords = (ad && review?.jobAd === ad && review.jobMatch?.keywords) || []
     void run(
       (signal) =>
         improveCv(
@@ -65,6 +67,7 @@ export function TailorPanel({ draft, dispatch }: TailorPanelProps) {
             content,
             ...(ad ? { jobDescription: ad } : {}),
             ...(answers.length > 0 ? { answers } : {}),
+            ...(keywords.length > 0 ? { keywords } : {}),
           },
           signal,
         ),

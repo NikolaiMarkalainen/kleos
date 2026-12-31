@@ -61,6 +61,19 @@ const bulletField: Record<EntryKind, string> = {
 
 const text = (value: string | null | undefined) => value?.trim() ?? ''
 
+/** The skills as text: one line per group ("Frontend: React, Redux"), then any others. */
+function skillsBody(content: CvContent) {
+  const groups = content.skillGroups ?? []
+  const grouped = new Set(groups.flatMap((g) => g.skills.map((skill) => text(skill).toLowerCase())))
+  const others = content.skills.map(text).filter((skill) => !grouped.has(skill.toLowerCase()))
+  return [
+    ...groups.map((g) => [text(g.name), g.skills.map(text).join(', ')].filter(Boolean).join(': ')),
+    others.join(', '),
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
 /**
  * Turns the AI's organized resume into a draft: header lines, then sections in the usual
  * order, jobs and schools as entries. Headings follow the draft's language. Everything is the
@@ -119,13 +132,20 @@ export function draftFromExtraction(extraction: Extraction, previous: ResumeDraf
   }
 
   if (content.skills.length > 0) {
-    sectionIds.set('skills', addSection('skills', { body: content.skills.map(text).join(', ') }))
+    sectionIds.set('skills', addSection('skills', { body: skillsBody(content) }))
   }
   if (content.languages.length > 0) {
     const lines = content.languages.map((l) =>
       [text(l.language), text(l.level)].filter(Boolean).join(' – '),
     )
     sectionIds.set('languages', addSection('languages', { body: lines.join('\n') }))
+  }
+  // Skills go above the jobs when the resume had them there, as many technical ones do.
+  const place = (kind: SectionKind) => previous.sections.findIndex((s) => s.kind === kind)
+  if (place('skills') !== -1 && place('skills') < place('experience')) {
+    const from = sections.findIndex((s) => s.kind === 'skills')
+    const to = sections.findIndex((s) => s.kind === 'experience')
+    if (from > to && to !== -1) sections.splice(to, 0, ...sections.splice(from, 1))
   }
   content.otherSections.forEach((other, index) => {
     const body = other.items.map((item) => `• ${text(item)}`).join('\n')
@@ -185,6 +205,7 @@ export function draftFromExtraction(extraction: Extraction, previous: ResumeDraf
     done: previous.done,
     entryFindings,
     leftOut: extraction.removed.length,
+    ...(extraction.missing?.length ? { missing: extraction.missing } : {}),
     ...(text(content.headline) ? { headline: text(content.headline) } : {}),
     ...(previous.photo ? { photo: previous.photo } : {}),
     ...(previous.jobAd ? { jobAd: previous.jobAd } : {}),

@@ -13,7 +13,9 @@
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::{Multipart, Query, State};
-use cv_core::{Extraction, Improvement, MAX_JOB_CHARS, extract_content, improve_content};
+use cv_core::{
+    Extraction, ImproveOptions, Improvement, MAX_JOB_CHARS, extract_content, improve_content,
+};
 use serde::Serialize;
 
 use crate::cv::SectionsQuery;
@@ -48,9 +50,17 @@ pub(crate) async fn tailor_upload(
         .await
         .map_err(ApiError::from)?;
     extract::log_usage(&extraction);
-    let improvement = improve_content(llm.as_ref(), &extraction.content, language, Some(&job), &[])
-        .await
-        .map_err(ApiError::from)?;
+    let improvement = improve_content(
+        llm.as_ref(),
+        &extraction.content,
+        language,
+        ImproveOptions {
+            job_description: Some(&job),
+            ..ImproveOptions::default()
+        },
+    )
+    .await
+    .map_err(ApiError::from)?;
     improve::log_usage(&improvement);
     Ok(Json(Tailoring {
         extraction,

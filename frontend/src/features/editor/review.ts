@@ -41,6 +41,8 @@ export type ReviewAction =
   | { type: 'answer'; question: ReviewQuestion; text: string }
   /** Accept a proposal, as proposed or as the user edited it. */
   | { type: 'accept'; id: string; text: string }
+  /** Accept every undecided proposal that still fits, as proposed. */
+  | { type: 'acceptAll' }
   | { type: 'reject'; id: string }
   /** Back to undecided; an accepted proposal's original text is put back. */
   | { type: 'undoReview'; id: string }
@@ -205,6 +207,23 @@ function setItem(draft: ResumeDraft, id: string, change: Partial<ReviewItem>): R
   }
 }
 
+/**
+ * The draft with every undecided proposal accepted, as far as its original text is still
+ * there, and the texts that were put in. `draft` itself is not changed.
+ */
+export function applyOpenProposals(draft: ResumeDraft): { draft: ResumeDraft; applied: string[] } {
+  const applied: string[] = []
+  let next = draft
+  for (const item of draft.review?.items ?? []) {
+    if (item.status !== 'open') continue
+    const accepted = reviewReducer(next, { type: 'accept', id: item.id, text: item.proposed })
+    if (accepted === next) continue
+    next = accepted
+    applied.push(item.proposed.trim())
+  }
+  return { draft: next, applied }
+}
+
 export function reviewReducer(draft: ResumeDraft, action: ReviewAction): ResumeDraft {
   switch (action.type) {
     case 'jobAd':
@@ -223,6 +242,8 @@ export function reviewReducer(draft: ResumeDraft, action: ReviewAction): ResumeD
       const next = replaceText(draft, item.target, item.original, text)
       return next ? setItem(next, item.id, { status: 'accepted', applied: text }) : draft
     }
+    case 'acceptAll':
+      return applyOpenProposals(draft).draft
     case 'reject':
       return setItem(draft, action.id, { status: 'rejected' })
     case 'undoReview': {
@@ -238,7 +259,7 @@ export function reviewReducer(draft: ResumeDraft, action: ReviewAction): ResumeD
   }
 }
 
-const reviewTypes = new Set<string>(['jobAd', 'review', 'answer', 'accept', 'reject', 'undoReview'])
+const reviewTypes = new Set<string>(['jobAd', 'review', 'answer', 'accept', 'acceptAll', 'reject', 'undoReview'])
 
 /** The editor's reducer: draft changes plus review decisions. */
 export function editorReducer(draft: ResumeDraft, action: EditorAction): ResumeDraft {

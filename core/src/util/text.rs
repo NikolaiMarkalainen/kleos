@@ -71,6 +71,51 @@ pub(crate) fn contains_phrase(text: &str, phrase: &str) -> bool {
     })
 }
 
+/// Endings that make another form of the same word: Finnish cases and
+/// plurals ("Linuxissa", "Dockerin") and the English plural ("APIs").
+const ENDINGS: &[&str] = &[
+    "", "s", "es", "n", "a", "ä", "t", "in", "en", "än", "ia", "iä", "ja", "jä", "ta", "tä", "tta",
+    "ttä", "ssa", "ssä", "sta", "stä", "lla", "llä", "lta", "ltä", "lle", "ksi", "na", "nä", "it",
+    "ien", "jen", "iin", "issa", "issä", "ista", "istä", "illa", "illä", "ilta", "iltä", "ille",
+    "iksi", "ina", "inä", "essa", "essä", "esta", "estä", "ella", "ellä", "elta", "eltä", "elle",
+];
+
+/// Whether two lowercase words are forms of the same word: they differ only
+/// in their [`ENDINGS`]. Words with digits must be equal. Errs on the side of
+/// "no" for short words, where an ending could make a different word.
+pub(crate) fn same_word(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    if a.chars().chain(b.chars()).any(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    let stem_len: usize = a
+        .chars()
+        .zip(b.chars())
+        .take_while(|(x, y)| x == y)
+        .map(|(x, _)| x.len_utf8())
+        .sum();
+    // Shorter stems too: "linuxi|n" and "linuxi|sta" share "linuxi".
+    a[..stem_len]
+        .char_indices()
+        .map(|(i, c)| i + c.len_utf8())
+        .filter(|&end| {
+            let (a_end, b_end) = (&a[end..], &b[end..]);
+            let one_letter = |e: &str| e != "s" && e.chars().count() == 1;
+            let shortest = if one_letter(a_end) || one_letter(b_end) {
+                4
+            } else {
+                3
+            };
+            a[..end].chars().count() >= shortest
+                && ENDINGS.contains(&a_end)
+                && ENDINGS.contains(&b_end)
+        })
+        .count()
+        > 0
+}
+
 /// Joins text that a PDF wrapped over several lines into one line: line
 /// breaks and runs of whitespace become single spaces, and a word split
 /// with a hyphen at a line end ("develop-" + "ment") is joined up. A hyphen
@@ -103,7 +148,36 @@ pub(crate) fn join_wrapped(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{contains_phrase, join_wrapped, normalize_extracted_text, normalize_heading};
+    use super::{
+        contains_phrase, join_wrapped, normalize_extracted_text, normalize_heading, same_word,
+    };
+
+    #[test]
+    fn knows_forms_of_the_same_word() {
+        for (a, b) in [
+            ("linux", "linuxista"),
+            ("linuxin", "linuxista"),
+            ("docker", "dockerilla"),
+            ("tietoturva", "tietoturvasta"),
+            ("api", "apis"),
+            ("integration", "integrations"),
+            ("tampere", "tampereella"),
+        ] {
+            assert!(same_word(a, b) && same_word(b, a), "{a} {b}");
+        }
+        for (a, b) in [
+            ("java", "javascript"),
+            ("react", "reactive"),
+            ("excel", "excellent"),
+            ("go", "gosta"),
+            ("c", "cs"),
+            ("aws", "aw"),
+            ("2022", "2022n"),
+            ("docker", "kubernetes"),
+        ] {
+            assert!(!same_word(a, b) && !same_word(b, a), "{a} {b}");
+        }
+    }
 
     #[test]
     fn joins_wrapped_lines() {

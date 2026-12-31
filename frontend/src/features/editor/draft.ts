@@ -7,6 +7,7 @@ import type {
   SectionKind,
   SectionSuggestion,
 } from '../../types/cv'
+import type { SkillIdea } from '../../types/trends'
 import { suggestionKey } from '../upload/findings'
 import type { ResumeLanguage } from './language'
 
@@ -82,10 +83,14 @@ export type ResumeDraft = {
   review?: TailorReview
   /** The user's answers to the AI's questions, kept for the next check. */
   answers?: DraftAnswer[]
+  /** Skills in demand from the latest web search. */
+  trends?: SkillIdea[]
   /** Findings about single entries, once the AI organized the resume. */
   entryFindings?: EntryFinding[]
   /** How many things the AI returned that are not in the resume (left out, never shown). */
   leftOut?: number
+  /** Lines of the resume that the AI put in none of the fields, for the user to check. */
+  missing?: string[]
   /** The draft as it was before the AI organized it, for undo. */
   beforeOrganize?: ResumeDraft
 }
@@ -152,6 +157,10 @@ export type DraftAction =
   /** Sets the photo, or removes it with `null`. */
   | { type: 'photo'; dataUrl: string | null }
   | { type: 'add'; kind: StandardKind; heading: string }
+  /** Keeps the skills in demand that a web search gave. */
+  | { type: 'trends'; ideas: SkillIdea[] }
+  /** Adds a skill the user says they have, to the skills section (made if needed). */
+  | { type: 'addSkill'; skill: string; heading: string }
   | { type: 'remove'; id: string }
   /** Puts a removed section back at `index` (for undo). */
   | { type: 'insert'; section: DraftSection; index: number }
@@ -251,6 +260,23 @@ export function draftReducer(draft: ResumeDraft, action: DraftAction): ResumeDra
         body: '',
       })
       return { ...draft, sections }
+    }
+    case 'trends':
+      return { ...draft, trends: action.ideas }
+    case 'addSkill': {
+      const isSkills = (s: DraftSection) => s.kind === 'skills' && !s.entries
+      const base = draft.sections.some(isSkills)
+        ? draft
+        : draftReducer(draft, { type: 'add', kind: 'skills', heading: action.heading })
+      const section = base.sections.find(isSkills)
+      if (!section) return draft
+      return updateSection(base, section.id, (s) => {
+        const body = s.body.trimEnd()
+        // Grouped skills ("Frontend: ...") get a line of their own for it.
+        const last = body.split('\n').at(-1) ?? ''
+        const separator = !body ? '' : /^[^,()]{1,40}:\s/.test(last) ? '\n' : ', '
+        return { ...s, body: body + separator + action.skill }
+      })
     }
     case 'remove':
       return { ...draft, sections: draft.sections.filter((s) => s.id !== action.id) }

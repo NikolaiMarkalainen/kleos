@@ -6,7 +6,7 @@
 //!
 //! The CV and job text are untrusted. They go through standard input, never
 //! through arguments (visible to other processes) or a shell, and Claude runs
-//! without tools, MCP servers or the user's customizations, in an empty
+//! without tools (except web search, when a request asks for it), MCP servers or the user's customizations, in an empty
 //! folder. Nothing is logged.
 
 use std::path::PathBuf;
@@ -28,6 +28,8 @@ pub const DEFAULT_MODEL: &str = "sonnet";
 const TIMEOUT: Duration = Duration::from_secs(180);
 /// Claude Code processes running at once.
 const MAX_CONCURRENT: usize = 2;
+/// The one tool a request may ask for.
+const SEARCH_TOOL: &str = "WebSearch";
 /// Removed from Claude Code's environment so that it uses the subscription
 /// sign-in and never bills an API key by surprise.
 const API_VARIABLES: [&str; 3] = [
@@ -73,7 +75,7 @@ impl ClaudeCodeProvider {
         let output = tokio::time::timeout(self.timeout, self.run(&request))
             .await
             .map_err(|_| LlmError::Failed("Claude Code took too long".into()))??;
-        parse_result(&output, request.task)
+        parse_result(&output, &request)
     }
 
     /// Runs Claude Code once; its standard output. The process is killed if
@@ -83,10 +85,11 @@ impl ClaudeCodeProvider {
         if let Some(schema) = schema.as_object_mut() {
             schema.remove("$schema");
         }
+        let tools = if request.web_search { SEARCH_TOOL } else { "" };
         let mut command = Command::new(&self.program);
         command
             .args(["-p", "--safe-mode", "--output-format", "json"])
-            .args(["--tools", "", "--strict-mcp-config"])
+            .args(["--tools", tools, "--strict-mcp-config"])
             .args(["--disable-slash-commands", "--no-session-persistence"])
             .args(["--model", &self.model])
             .args([
@@ -103,6 +106,9 @@ impl ClaudeCodeProvider {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
+        if request.web_search {
+            command.args(["--allowedTools", SEARCH_TOOL]);
+        }
         for name in API_VARIABLES {
             command.env_remove(name);
         }
@@ -179,7 +185,7 @@ struct RunUsage {
 }
 
 /// Reads Claude Code's result. Error messages never include its text.
-fn parse_result(output: &[u8], task: &str) -> Result<JsonReply, LlmError> {
+fn parse_result(output: &[u8], request: &JsonRequest) -> Result<JsonReply, LlmError> {
     let run: RunResult = serde_json::from_slice(output)
         .map_err(|_| LlmError::Failed("Claude Code gave no readable result".into()))?;
     if run.is_error {
@@ -189,6 +195,14 @@ fn parse_result(output: &[u8], task: &str) -> Result<JsonReply, LlmError> {
             (_, Some(429 | 529)) => LlmError::Busy,
             (_, status) => LlmError::Failed(format!("Claude Code error (status {status:?})")),
         });
+    }
+    let searches: u64 = run
+        .model_usage
+        .values()
+        .filter_map(|usage| usage["webSearchRequests"].as_u64())
+        .sum();
+    if request.web_search && searches == 0 {
+        return Err(LlmError::BadReply("it did not search the web".into()));
     }
     let Some(json) = run.structured_output else {
         return Err(match run.stop_reason.as_deref() {
@@ -200,7 +214,7 @@ fn parse_result(output: &[u8], task: &str) -> Result<JsonReply, LlmError> {
     Ok(JsonReply {
         json,
         usage: TokenUsage {
-            task: task.to_string(),
+            task: request.task.to_string(),
             model: run
                 .model_usage
                 .keys()
@@ -231,6 +245,7 @@ mod tests {
             schema: json!({ "$schema": "x", "type": "object" }),
             max_tokens: 100,
             effort: Effort::Low,
+            web_search: false,
         }
     }
 
@@ -298,7 +313,7 @@ echo '{{"is_error":false,"structured_output":{{"ok":1}},"usage":{{"input_tokens"
 
     #[test]
     fn maps_limits_and_missing_output() {
-        let parse = |value: Value| parse_result(value.to_string().as_bytes(), "test");
+        let parse = |value: Value| parse_result(value.to_string().as_bytes(), &request());
         assert_eq!(
             parse(json!({ "is_error": true, "api_error_status": 429 })),
             Err(LlmError::Busy)
@@ -312,9 +327,25 @@ echo '{{"is_error":false,"structured_output":{{"ok":1}},"usage":{{"input_tokens"
             Err(LlmError::BadReply(message)) if !message.contains("secret")
         ));
         assert!(matches!(
-            parse_result(b"oops", "test"),
+            parse_result(b"oops", &request()),
             Err(LlmError::Failed(_))
         ));
+    }
+
+    #[test]
+    fn a_web_search_must_have_happened() {
+        let request = JsonRequest {
+            web_search: true,
+            ..request()
+        };
+        let parse = |searches: u64| {
+            let run = json!({ "structured_output": {},
+                "modelUsage": { "a": { "webSearchRequests": 0 },
+                                "b": { "webSearchRequests": searches } } });
+            parse_result(run.to_string().as_bytes(), &request)
+        };
+        assert!(parse(2).is_ok());
+        assert!(matches!(parse(0), Err(LlmError::BadReply(_))));
     }
 
     #[tokio::test]

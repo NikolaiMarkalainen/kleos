@@ -29,22 +29,24 @@ mod extract;
 mod improve;
 mod job_match;
 mod ruleset;
+mod trends;
 
 pub use content::{
     Certification, ContactDetails, ContentFinding, CvContent, EducationEntry, ExperienceEntry,
-    LanguageSkill, OtherSection, Project, RemovedValue,
+    LanguageSkill, OtherSection, Project, RemovedValue, SkillGroup,
 };
 pub use extract::{ExtractError, Extraction, MAX_CV_CHARS, extract_content};
 pub use improve::{
-    Answer, ImproveError, Improvement, Proposal, ProposalQuestion, RejectReason, RejectedProposal,
-    improve_content,
+    Answer, ImproveError, ImproveOptions, Improvement, Proposal, ProposalQuestion, RejectReason,
+    RejectedProposal, improve_content,
 };
-pub use job_match::{JobKeyword, JobMatch, KeywordImportance, KeywordKind, MAX_JOB_CHARS};
+pub use job_match::{JobKeyword, JobMatch, Keyword, KeywordImportance, KeywordKind, MAX_JOB_CHARS};
+pub use trends::{IdeaFit, SkillIdea, Trends, TrendsError, suggest_skills};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::pdf::{BoundingBox, ParsedPdf, TextBlock};
+use crate::pdf::{BoundingBox, ParsedPdf, TextBlock, TextLine};
 use crate::util::contact;
 use crate::util::personal::has_finnish_personal_id;
 use crate::util::text::contains_phrase;
@@ -276,14 +278,25 @@ fn split(pdf: &ParsedPdf, rules: &Ruleset) -> (Vec<SectionBlock>, Vec<Section>) 
     let mut header: Vec<SectionBlock> = Vec::new();
     let mut sections: Vec<Section> = Vec::new();
 
-    for page in &pdf.pages {
-        let usual_height = median_line_height(&page.blocks);
-        for block in &page.blocks {
+    let pages: Vec<(u32, Vec<TextBlock>)> = pdf
+        .pages
+        .iter()
+        .map(|page| (page.number, join_headings(&page.blocks, rules)))
+        .collect();
+    let side_headings = has_side_headings(&pages, rules);
+    for (page_number, page_blocks) in &pages {
+        let usual_height = median_line_height(page_blocks);
+        let blocks = if side_headings {
+            by_row(page_blocks, rules)
+        } else {
+            page_blocks.clone()
+        };
+        for block in &blocks {
             // A heading splits its block: lines after it start a new block.
             let mut open_block = false;
             for (index, line) in block.lines.iter().enumerate() {
                 let source = SourceLine {
-                    page: page.number,
+                    page: *page_number,
                     text: line.text.clone(),
                     bbox: line.bbox,
                 };
@@ -530,6 +543,102 @@ fn snake_name(value: &impl Serialize) -> String {
         .unwrap_or_default()
 }
 
+/// Puts a heading that a narrow column wrapped over two lines ("TEKNINEN" +
+/// "OSAAMINEN") back on one, at the place of its first line.
+fn join_headings(blocks: &[TextBlock], rules: &Ruleset) -> Vec<TextBlock> {
+    let mut out: Vec<TextBlock> = Vec::new();
+    for block in blocks {
+        let mut lines: Vec<TextLine> = Vec::new();
+        for line in &block.lines {
+            let earlier = out.last_mut().and_then(|b| b.lines.last_mut());
+            if let Some(previous) = lines.last_mut().or(earlier) {
+                let joined = format!("{} {}", previous.text.trim(), line.text.trim());
+                let height = previous.bbox.y1 - previous.bbox.y0;
+                let next_line = (previous.bbox.x0 - line.bbox.x0).abs() < 2.0
+                    && line.bbox.y0 > previous.bbox.y0
+                    && line.bbox.y0 < previous.bbox.y1 + height;
+                if next_line
+                    && rules.kind_of(&previous.text).is_none()
+                    && rules.kind_of(&joined).is_some()
+                {
+                    previous.text = joined;
+                    previous.bbox.x1 = previous.bbox.x1.max(line.bbox.x1);
+                    continue;
+                }
+            }
+            lines.push(line.clone());
+        }
+        if !lines.is_empty() {
+            out.push(TextBlock {
+                lines,
+                ..block.clone()
+            });
+        }
+    }
+    out
+}
+
+/// Whether the CV is laid out like a table, with the section headings in a
+/// column of their own and each section's text to the right of its heading.
+/// A sidebar with text under its headings is not that.
+fn has_side_headings(pages: &[(u32, Vec<TextBlock>)], rules: &Ruleset) -> bool {
+    let mut beside = 0;
+    for (_, blocks) in pages {
+        let lines: Vec<&TextLine> = blocks.iter().flat_map(|b| &b.lines).collect();
+        let (headings, others): (Vec<&TextLine>, Vec<&TextLine>) = lines
+            .into_iter()
+            .partition(|line| rules.kind_of(&line.text).is_some());
+        let Some(top) = headings.iter().map(|h| h.bbox.y0).reduce(f64::min) else {
+            continue;
+        };
+        for heading in &headings {
+            let middle = (heading.bbox.y0 + heading.bbox.y1) / 2.0;
+            let in_row = |line: &TextLine| line.bbox.y0 < middle && middle < line.bbox.y1;
+            let text_beside = others
+                .iter()
+                .any(|line| line.bbox.x0 > heading.bbox.x1 && in_row(line));
+            let text_below = others
+                .iter()
+                .any(|line| line.bbox.y0 > top && line.bbox.x0 < heading.bbox.x1);
+            if text_below {
+                return false;
+            }
+            beside += usize::from(text_beside);
+        }
+    }
+    beside >= 2
+}
+
+/// The lines of a page with [side headings](has_side_headings), from top to
+/// bottom, each heading before the text to its right. Lines above the first
+/// heading keep their order.
+fn by_row(blocks: &[TextBlock], rules: &Ruleset) -> Vec<TextBlock> {
+    let mut rows: Vec<(f64, usize, &TextLine)> = Vec::new();
+    for (index, block) in blocks.iter().enumerate() {
+        for line in &block.lines {
+            let height = line.bbox.y1 - line.bbox.y0;
+            let is_heading = rules.kind_of(&line.text).is_some();
+            let y = line.bbox.y0 - if is_heading { height / 2.0 } else { 0.0 };
+            rows.push((y, index, line));
+        }
+    }
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+
+    let mut out: Vec<TextBlock> = Vec::new();
+    let mut open = None;
+    for (_, index, line) in rows {
+        match out.last_mut() {
+            Some(block) if open == Some(index) => block.lines.push(line.clone()),
+            _ => out.push(TextBlock {
+                lines: vec![line.clone()],
+                ..blocks[index].clone()
+            }),
+        }
+        open = Some(index);
+    }
+    out
+}
+
 fn block_lines(blocks: &[SectionBlock]) -> impl Iterator<Item = &SourceLine> {
     blocks.iter().flat_map(|b| &b.lines)
 }
@@ -571,7 +680,7 @@ fn is_unknown_heading(block: &TextBlock, index: usize, usual_height: f64) -> boo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pdf::{PdfPage, TextLine};
+    use crate::pdf::PdfPage;
 
     /// A one-page parsed PDF; each inner slice is a block of lines. Lines
     /// are 10 pt tall; a line starting with `^` is 14 pt (a bigger font).
@@ -618,6 +727,88 @@ mod tests {
             }],
             has_extractable_text: true,
         }
+    }
+
+    /// Lines at `(x, row)`, each column a block, as pdftotext reads a table.
+    fn table(columns: &[&[(f64, u32, &str)]]) -> ParsedPdf {
+        let mut parsed = pdf(&[]);
+        parsed.pages[0].blocks = columns
+            .iter()
+            .map(|lines| TextBlock {
+                flow: 0,
+                bbox: BoundingBox::default(),
+                lines: lines
+                    .iter()
+                    .map(|&(x0, row, text)| TextLine {
+                        text: text.to_string(),
+                        bbox: BoundingBox {
+                            x0,
+                            y0: 14.0 * f64::from(row),
+                            x1: x0 + 100.0,
+                            y1: 14.0 * f64::from(row) + 12.0,
+                        },
+                    })
+                    .collect(),
+            })
+            .collect();
+        parsed
+    }
+
+    #[test]
+    fn reads_headings_beside_their_text_row_by_row() {
+        let name: &[(f64, u32, &str)] = &[(200.0, 0, "Jane Example")];
+        let cv = split_sections(
+            &table(&[
+                name,
+                &[
+                    (40.0, 2, "KOULUTUS"),
+                    // Wrapped by the narrow column.
+                    (40.0, 4, "TEKNINEN"),
+                    (40.0, 5, "OSAAMINEN"),
+                    (40.0, 6, "KOKEMUS"),
+                ],
+                &[
+                    (300.0, 2, "Insinööri"),
+                    (300.0, 3, "TAMK"),
+                    (300.0, 4, "Rust"),
+                    (300.0, 6, "Kehittäjä"),
+                    (300.0, 7, "Acme"),
+                ],
+            ]),
+            Language::En,
+        )
+        .expect("splits");
+
+        assert_eq!(texts(&cv.header), [["Jane Example"]]);
+        let read: Vec<(&str, Vec<Vec<&str>>)> = cv
+            .sections
+            .iter()
+            .map(|s| (s.heading.text.as_str(), texts(&s.blocks)))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("KOULUTUS", vec![vec!["Insinööri", "TAMK"]]),
+                ("TEKNINEN OSAAMINEN", vec![vec!["Rust"]]),
+                ("KOKEMUS", vec![vec!["Kehittäjä", "Acme"]]),
+            ]
+        );
+
+        // A sidebar with its own text is read column by column, as before.
+        let sidebar = split_sections(
+            &table(&[
+                name,
+                &[
+                    (40.0, 2, "SKILLS"),
+                    (40.0, 3, "Rust"),
+                    (40.0, 4, "LANGUAGES"),
+                ],
+                &[(300.0, 2, "Developer"), (300.0, 4, "Acme")],
+            ]),
+            Language::En,
+        )
+        .expect("splits");
+        assert_eq!(texts(&sidebar.sections[0].blocks), [["Rust"]]);
     }
 
     fn texts(blocks: &[SectionBlock]) -> Vec<Vec<&str>> {

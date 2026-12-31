@@ -26,6 +26,28 @@ function entriesOf(sections: DraftSection[], kind: DraftSection['kind']) {
     .flatMap((s) => (s.entries ?? []).map((entry) => ({ section: s, entry })))
 }
 
+/** A line of skills, with its label if it has one: "Cloud: AWS (EC2, S3), Docker". */
+export function skillLine(line: string): { label: string | null; skills: string[] } {
+  const plain = line.trim().replace(/^[•\-–—*▪●◦·]\s+/, '')
+  const label = /^([^:,()]{1,40}):\s+(?=\S)/.exec(plain)
+  return {
+    label: label ? label[1].trim() : null,
+    // A comma inside brackets belongs to the skill.
+    skills: plain
+      .slice(label ? label[0].length : 0)
+      .split(/,(?![^()]*\))/)
+      .map((skill) => skill.trim())
+      .filter(Boolean),
+  }
+}
+
+/** The missing lines that are still nowhere in the draft. */
+export function stillMissing(draft: ResumeDraft) {
+  const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const now = plain(draftText(draft))
+  return (draft.missing ?? []).filter((line) => !now.includes(plain(line)))
+}
+
 const orNull = (text: string) => text.trim() || null
 
 /**
@@ -103,9 +125,8 @@ export function contentFromDraft(draft: ResumeDraft): {
     })),
     skills: skills
       ? skills.body
-          .split(/[,\n]/)
-          .map((skill) => skill.trim().replace(/^[•\-–—*▪●◦·]\s+/, ''))
-          .filter(Boolean)
+          .split('\n')
+          .flatMap((line) => skillLine(line).skills)
       : [],
     languages: languages
       ? lines(languages.body).map((line) => {

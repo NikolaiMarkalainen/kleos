@@ -34,6 +34,9 @@ pub struct JsonRequest {
     pub max_tokens: u32,
     /// How much thought the task needs.
     pub effort: Effort,
+    /// Whether the model must search the web first. The input then reaches a
+    /// search engine: never put personal data in it.
+    pub web_search: bool,
 }
 
 /// How much thought a task needs: more costs more tokens.

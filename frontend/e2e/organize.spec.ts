@@ -161,6 +161,14 @@ for (const width of [360, 1280]) {
     await expect(match).toContainText('Kubernetes')
     expect(sent.jobDescription).toBe('Kubernetes and TypeScript')
 
+    // The preview shows the suggestion, but a PDF only gets it once accepted.
+    const shown = page.getByRole('article', { name: 'Resume preview' })
+    await expect(shown).toContainText('Software engineer working with TypeScript')
+    await page.emulateMedia({ media: 'print' })
+    await expect(shown).toBeVisible()
+    await expect(shown).not.toContainText('Software engineer working with TypeScript')
+    await page.emulateMedia({ media: 'screen' })
+
     const review = tailor.getByRole('region', { name: 'Suggested rewrites' })
     await review.getByRole('button', { name: 'Accept: Summary (new)' }).click()
     await expect(review).toContainText('1 of 1 reviewed')

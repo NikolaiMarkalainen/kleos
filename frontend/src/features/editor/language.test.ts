@@ -1,5 +1,4 @@
-import { cvSections } from '../../test/cvFixtures'
-import type { CvSections } from '../../types/cv'
+import { cvSections, section } from '../../test/cvFixtures'
 import { detectLanguage, headingName, headingNames, headingOptionLabel } from './language'
 
 describe('resume language', () => {
@@ -14,10 +13,17 @@ describe('resume language', () => {
     expect(headingOptionLabel('skills', 'en')).toBe('Skills')
   })
 
-  it("takes the resume's language from the backend, defaulting to English", () => {
-    expect(detectLanguage(cvSections({ language: 'fi' }))).toBe('fi')
-    expect(detectLanguage(cvSections({ language: 'en' }))).toBe('en')
-    const unknown = { ...cvSections(), language: 'sv' } as unknown as CvSections
-    expect(detectLanguage(unknown)).toBe('en')
+  it("tells the resume's language from its text, defaulting to English", () => {
+    const finnish = cvSections({
+      language: 'en',
+      sections: [section('experience', 'KOKEMUS', ['Kehittänyt React- ja Go-sovelluksia'])],
+    })
+    expect(detectLanguage(finnish)).toBe('fi')
+    const english = cvSections({
+      language: 'fi',
+      sections: [section('experience', 'Experience', ['Built apps with React and Go'])],
+    })
+    expect(detectLanguage(english)).toBe('en')
+    expect(detectLanguage(cvSections({ sections: [] }))).toBe('en')
   })
 })

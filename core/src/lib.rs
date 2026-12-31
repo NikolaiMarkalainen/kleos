@@ -15,11 +15,12 @@ mod util;
 pub use cv::{
     Answer, Certification, Checklist, ContactDetails, ContactField, ContactFieldCheck,
     ContentFinding, CvContent, CvSections, EducationEntry, ExperienceEntry, ExtractError,
-    Extraction, Importance, ImproveError, Improvement, JobKeyword, JobMatch, KeywordImportance,
-    KeywordKind, Language, LanguageSkill, MAX_JOB_CHARS, OtherSection, Project, Proposal,
-    ProposalQuestion, RejectReason, RejectedProposal, RemovedValue, Section, SectionBlock,
-    SectionCheck, SectionError, SectionKind, Severity, SourceLine, Suggestion, SuggestionAction,
-    extract_content, improve_content, split_sections,
+    Extraction, IdeaFit, Importance, ImproveError, ImproveOptions, Improvement, JobKeyword,
+    JobMatch, Keyword, KeywordImportance, KeywordKind, Language, LanguageSkill, MAX_JOB_CHARS,
+    OtherSection, Project, Proposal, ProposalQuestion, RejectReason, RejectedProposal,
+    RemovedValue, Section, SectionBlock, SectionCheck, SectionError, SectionKind, Severity,
+    SkillGroup, SkillIdea, SourceLine, Suggestion, SuggestionAction, Trends, TrendsError,
+    extract_content, improve_content, split_sections, suggest_skills,
 };
 pub use pdf::{
     BoundingBox, ParsedPdf, PdfOptions, PdfPage, PdfParseError, TextBlock, TextLine, parse_pdf,

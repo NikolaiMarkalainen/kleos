@@ -7,6 +7,8 @@
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   /* The resume itself: a standard font every ATS and PDF reader knows, no web font. */
   --font-resume: Arial, Helvetica, 'Liberation Sans', 'Nimbus Sans', sans-serif;
+  /* Name and headings on the resume: dark enough to read well and to print in grey. */
+  --color-resume-accent: #14526b;
 
   /* Graphite greys with a faint green cast, from page background up to body text. */
   --color-ink-950: #0b0d0a;

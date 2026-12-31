@@ -4,6 +4,7 @@ import { PrimaryButton } from '../../components/PrimaryButton'
 import { SecondaryButton } from '../../components/SecondaryButton'
 import { severityStyle } from '../../components/severity'
 import { uploadedFileFor } from '../upload/uploadedFile'
+import { stillMissing } from './content'
 import type { DraftAction, ResumeDraft } from './draft'
 import { useOrganize } from './useOrganize'
 
@@ -47,6 +48,7 @@ export function OrganizePanel({ reportId, draft, dispatch }: OrganizePanelProps)
   const fileInput = useRef<HTMLInputElement>(null)
   const file = uploadedFileFor(reportId)
   const organized = draft.beforeOrganize !== undefined
+  const missing = stillMissing(draft)
 
   function start() {
     if (file) void organize(file)
@@ -98,6 +100,23 @@ export function OrganizePanel({ reportId, draft, dispatch }: OrganizePanelProps)
             </p>
             {(draft.leftOut ?? 0) > 0 && (
               <p className="text-ink-200">{t('organize.leftOut', { count: draft.leftOut })}</p>
+            )}
+            {missing.length > 0 && (
+              <div className="rounded-md border border-ink-700 p-3">
+                <p className="flex gap-2 text-ink-50">
+                  <span aria-hidden="true" className={severityStyle.critical.text}>
+                    {severityStyle.critical.icon}
+                  </span>
+                  {t('organize.missing', { count: missing.length })}
+                </p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-200">
+                  {missing.map((line) => (
+                    <li key={line} lang={draft.language}>
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             <SecondaryButton onClick={() => dispatch({ type: 'undoOrganize' })}>
               {t('organize.undo')}

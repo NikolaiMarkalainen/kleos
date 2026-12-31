@@ -37,6 +37,9 @@ export type Certification = { name: string | null; issuer: string | null; date: 
 export type Project = { name: string | null; link: string | null; highlights: string[] }
 export type OtherSection = { heading: string | null; items: string[] }
 
+/** Skills under a label of their own ("Frontend: React, Redux"). */
+export type SkillGroup = { name: string | null; skills: string[] }
+
 export type CvContent = {
   name: string | null
   headline: string | null
@@ -44,7 +47,9 @@ export type CvContent = {
   summary: string | null
   experience: ExperienceEntry[]
   education: EducationEntry[]
+  /** Every skill once, grouped or not. */
   skills: string[]
+  skillGroups?: SkillGroup[]
   languages: LanguageSkill[]
   certifications: Certification[]
   projects: Project[]
@@ -73,6 +78,8 @@ export type Extraction = {
   language: FeedbackLanguage
   content: CvContent
   removed: RemovedValue[]
+  /** Lines of the resume that are in none of the fields. */
+  missing?: string[]
   findings: ContentFinding[]
   usage: TokenUsage
 }
