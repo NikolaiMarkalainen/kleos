@@ -107,14 +107,48 @@ describe('TailorPanel', () => {
     expect(review).toHaveTextContent('2 of 2 reviewed')
   })
 
-  it('asks for missing numbers and goes to the text', async () => {
+  it('asks for missing facts and goes to the text', async () => {
     mockApi()
     const { user, tailor } = await organized()
     await user.click(within(tailor).getByRole('button', { name: 'Suggest rewrites' }))
-    const questions = await within(tailor).findByRole('region', { name: 'Add a number?' })
+    const questions = await within(tailor).findByRole('region', { name: 'Fill in the blanks' })
     expect(questions).toHaveTextContent('How many customers used the billing service?')
     await user.click(within(questions).getAllByRole('button', { name: 'Go to the text' })[0])
     expect(screen.getAllByRole('textbox', { name: 'Highlights' })[0]).toHaveFocus()
+  })
+
+  it('sends the answers with the next check, and keeps them', async () => {
+    const answers = [
+      () => Response.json(improvement()),
+      () => Response.json(improvement({ questions: [] })),
+    ]
+    const fetchMock = mockApi(() => answers.shift()!())
+    const { user, tailor } = await organized()
+    await user.click(within(tailor).getByRole('button', { name: 'Suggest rewrites' }))
+    const blanks = await within(tailor).findByRole('region', { name: 'Fill in the blanks' })
+    expect(within(blanks).queryByRole('button', { name: /Update suggestions/ })).not.toBeInTheDocument()
+
+    await user.type(within(blanks).getByRole('textbox', { name: /How many customers/ }), 'About 200')
+    await user.click(within(blanks).getByRole('button', { name: /Update suggestions/ }))
+
+    const body = JSON.parse(String((fetchMock.mock.calls[2] as unknown as [string, RequestInit])[1].body))
+    expect(body.answers).toEqual([
+      {
+        path: 'experience[0]',
+        question: 'How many customers used the billing service?',
+        answer: 'About 200',
+      },
+    ])
+    // Not asked again, but still there to change.
+    expect(await within(tailor).findByRole('textbox', { name: /How many customers/ })).toHaveValue('About 200')
+    expect(within(tailor).queryByRole('textbox', { name: /Kubernetes/ })).not.toBeInTheDocument()
+  })
+
+  it('says how to sign in to the local AI', async () => {
+    mockApi(() => Response.json({ error: { code: 'ai_not_signed_in', message: 'x' } }, { status: 503 }))
+    const { user, tailor } = await organized()
+    await user.click(within(tailor).getByRole('button', { name: 'Suggest rewrites' }))
+    expect(await within(tailor).findByRole('alert')).toHaveTextContent(/Run “claude” in a terminal/)
   })
 
   it('stops a too-long job ad before sending', async () => {

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::content::{self, ContentFinding, CvContent, RemovedValue, SourceText};
-use super::{CvSections, Language, SectionError, ruleset};
+use super::{CvSections, Language, SectionError, SourceLine, ruleset};
 use crate::llm::{Effort, JsonRequest, LlmError, LlmProvider, TokenUsage};
 
 /// Most characters of CV text sent to the model. A two-page CV has around
@@ -116,7 +116,7 @@ pub async fn extract_content(
     let mut content: CvContent = serde_json::from_value(reply.json)
         .map_err(|_| LlmError::BadReply("the JSON does not match the CV schema".into()))?;
 
-    let source = SourceText::new(source_lines(cv));
+    let source = SourceText::new(source_lines(cv)).with_item_starts(unwrapped_lines(cv));
     let removed = content::verify(&mut content, &source);
     let findings = content::check(&content, rules, language)?;
     Ok(Extraction {
@@ -138,6 +138,43 @@ fn source_lines(cv: &CvSections) -> impl Iterator<Item = &str> {
         .iter()
         .flat_map(|s| std::iter::once(&s.heading).chain(s.blocks.iter().flat_map(|b| &b.lines)));
     header.chain(sections).map(|line| line.text.as_str())
+}
+
+/// Lines that can't be the wrapped rest of the line before them, because
+/// their first word would still have fitted on it. The right edge is that of
+/// the widest line that starts at or left of the previous line and reaches
+/// into its column, so side-by-side columns are kept apart.
+fn unwrapped_lines(cv: &CvSections) -> Vec<&str> {
+    let lines: Vec<&SourceLine> = cv
+        .sections
+        .iter()
+        .flat_map(|section| &section.blocks)
+        .flat_map(|block| &block.lines)
+        .collect();
+    lines
+        .windows(2)
+        .filter_map(|pair| {
+            let (previous, line) = (pair[0], pair[1]);
+            if previous.page != line.page {
+                return None;
+            }
+            let right_edge = lines
+                .iter()
+                .filter(|other| {
+                    other.page == previous.page
+                        && other.bbox.x0 <= previous.bbox.x0 + 1.0
+                        && other.bbox.x1 > previous.bbox.x0
+                })
+                .map(|other| other.bbox.x1)
+                .fold(previous.bbox.x1, f64::max);
+            let first_word = line.text.split_whitespace().next()?;
+            // The average letter width of the previous line, plus a space.
+            let letter =
+                (previous.bbox.x1 - previous.bbox.x0) / previous.text.chars().count().max(1) as f64;
+            let needed = letter * (first_word.chars().count() + 1) as f64;
+            (previous.bbox.x1 + needed < right_edge).then_some(line.text.as_str())
+        })
+        .collect()
 }
 
 /// The CV as the model sees it: its lines, with a marker before each
@@ -253,6 +290,51 @@ mod tests {
             "Skills",
             "Rust, PostgreSQL",
         ])
+    }
+
+    #[test]
+    fn tells_separate_lines_from_wrapped_ones_by_their_width() {
+        let mut cv = cv(&[
+            "Experience",
+            "did maintenance for shops",
+            "wrote automated tests for the whole shop and its",
+            "payment service",
+        ]);
+        // Only the second line reaches the right edge.
+        for (line, x1) in cv.sections[0].blocks[0]
+            .lines
+            .iter_mut()
+            .zip([185.0, 300.0, 135.0])
+        {
+            line.bbox.x1 = x1;
+        }
+
+        assert_eq!(
+            unwrapped_lines(&cv),
+            ["wrote automated tests for the whole shop and its"]
+        );
+        // So the bullet points stay apart, though they have no symbols.
+        let source = SourceText::new(source_lines(&cv)).with_item_starts(unwrapped_lines(&cv));
+        let mut content = CvContent {
+            experience: vec![crate::cv::ExperienceEntry {
+                title: None,
+                highlights: vec![
+                    "did maintenance for shops".into(),
+                    "wrote automated tests for the whole shop and its".into(),
+                    "payment service".into(),
+                ],
+                ..Default::default()
+            }],
+            ..CvContent::default()
+        };
+        content::verify(&mut content, &source);
+        assert_eq!(
+            content.experience[0].highlights,
+            [
+                "did maintenance for shops",
+                "wrote automated tests for the whole shop and its payment service",
+            ]
+        );
     }
 
     #[tokio::test]

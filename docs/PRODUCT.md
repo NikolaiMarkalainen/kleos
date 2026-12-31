@@ -4,6 +4,16 @@
 
 > Draft. This describes what we intend to build, not what exists yet. Update it as decisions are made.
 
+## Current direction: local only (decided 2026-12-31)
+
+Kleos runs on the user's own computer, for one user, and is **not publicly deployed**. Where this section conflicts with the rest of the brief, this section wins.
+
+- **AI:** a local provider behind the existing `LlmProvider` interface. By default the backend runs the user's own signed-in Claude Code (`claude -p`), so no API key is needed. CV and job text still goes to Anthropic for processing. Another local model can be added behind the same interface later.
+- **Never served to others this way:** Anthropic's terms don't allow a personal subscription to power a product for other people. The server refuses to use the Claude Code provider unless it listens on a loopback address. Going public would need the API-key provider.
+- **One request:** the CV and the job description go in; one JSON block comes back with the CV's fields, the job match, proposed changes with reasons, and the blanks.
+- **Blanks are questions, never guesses:** what the job asks for and the CV doesn't show comes back as questions. Only the user's answers become facts the AI may use.
+- **On hold:** accounts, guest limits, pricing, hosting. The sections about them below apply only if Kleos goes public.
+
 ## What it is
 
 A web product: an AI-assisted web application that helps job seekers get their CV through today's hiring process. It works in any modern browser, on desktop and mobile. It does two things:

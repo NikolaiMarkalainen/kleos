@@ -80,6 +80,8 @@ export type Extraction = {
 /** Errors only `/api/cv/extract` gives, on top of the upload errors. */
 export type ExtractErrorCode =
   | 'ai_unavailable'
+  | 'ai_not_installed'
+  | 'ai_not_signed_in'
   | 'ai_busy'
   | 'ai_failed'
   | 'rate_limited'

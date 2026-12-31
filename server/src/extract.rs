@@ -13,8 +13,11 @@
 //! token usage is.
 
 use axum::Json;
+use axum::body::Bytes;
 use axum::extract::{Multipart, Query, State};
-use cv_core::{ExtractError, Extraction, extract_content, parse_pdf, split_sections};
+use cv_core::{
+    CvSections, ExtractError, Extraction, Language, extract_content, parse_pdf, split_sections,
+};
 
 use crate::cv::SectionsQuery;
 use crate::error::ApiError;
@@ -29,18 +32,18 @@ pub(crate) async fn extract_upload(
     let language = query.language()?;
     let llm = state.llm.clone().ok_or(ApiError::AiUnavailable)?;
     let bytes = read_pdf_field(multipart).await?;
-    let sections = tokio::task::spawn_blocking(move || {
-        let parsed = parse_pdf(&bytes).map_err(ApiError::Pdf)?;
-        split_sections(&parsed, language).map_err(|_| ApiError::Internal)
-    })
-    .await
-    .map_err(|_| ApiError::Internal)??;
+    let sections = read_sections(bytes, language).await?;
 
     let extraction = extract_content(llm.as_ref(), &sections, language)
         .await
         .map_err(ApiError::from)?;
+    log_usage(&extraction);
+    Ok(Json(extraction))
+}
+
+/// Logs token usage and counts only: never CV text.
+pub(crate) fn log_usage(extraction: &Extraction) {
     let usage = &extraction.usage;
-    // Token usage only: never CV text.
     println!(
         "llm usage: task={} model={} input_tokens={} output_tokens={} removed_values={}",
         usage.task,
@@ -49,7 +52,16 @@ pub(crate) async fn extract_upload(
         usage.output_tokens,
         extraction.removed.len()
     );
-    Ok(Json(extraction))
+}
+
+/// Parses a PDF and splits it into sections, off the async threads.
+pub(crate) async fn read_sections(pdf: Bytes, language: Language) -> Result<CvSections, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        let parsed = parse_pdf(&pdf).map_err(ApiError::Pdf)?;
+        split_sections(&parsed, language).map_err(|_| ApiError::Internal)
+    })
+    .await
+    .map_err(|_| ApiError::Internal)?
 }
 
 impl From<ExtractError> for ApiError {

@@ -2,14 +2,15 @@
 //!
 //! The rest of the library asks for JSON that matches a schema through
 //! [`LlmProvider`] and never names a provider, so the model or the provider
-//! can change without touching the callers. [`claude::ClaudeProvider`] is
-//! the implementation in use.
+//! can change without touching the callers. [`claude_code::ClaudeCodeProvider`]
+//! runs the user's own Claude Code; [`claude::ClaudeProvider`] uses the API.
 //!
 //! Every reply carries its [`TokenUsage`], so the cost of each request can be
 //! recorded. Prompts and replies may contain CV text: implementations must
 //! never log them.
 
 pub mod claude;
+pub mod claude_code;
 
 use std::future::Future;
 use std::pin::Pin;
@@ -67,6 +68,12 @@ pub struct TokenUsage {
 /// credentials.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum LlmError {
+    /// The local AI program is not installed.
+    #[error("Claude Code is not installed")]
+    NotInstalled,
+    /// The local AI program has no signed-in account.
+    #[error("Claude Code is not signed in")]
+    NotSignedIn,
     /// The provider is overloaded or rate-limits us; try again later.
     #[error("the AI service is busy, try again later")]
     Busy,

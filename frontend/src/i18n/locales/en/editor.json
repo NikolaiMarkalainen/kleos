@@ -93,7 +93,9 @@
       "ai_failed": "The AI couldn't organize this resume. Try again, or keep editing the text yourself.",
       "rate_limited": "You've reached the limit for organizing with AI for now. Try again in an hour.",
       "no_text": "We couldn't find any text in this PDF to organize.",
-      "cv_too_long": "This resume is too long to organize with AI. You can still edit the text yourself."
+      "cv_too_long": "This resume is too long to organize with AI. You can still edit the text yourself.",
+      "ai_not_installed": "The local AI needs Claude Code, which isn't installed on this computer.",
+      "ai_not_signed_in": "Claude Code isn't signed in on this computer. Run “claude” in a terminal, sign in, then try again."
     }
   },
   "entries": {
@@ -155,7 +157,10 @@
       "no_text": "There's nothing to rewrite yet: add a summary or a job first.",
       "cv_too_long": "This resume is too long for AI suggestions.",
       "job_too_long": "This job ad is too long. Paste up to 15,000 characters, for example just the description and requirements.",
-      "generic": "Something went wrong. Try again."
+      "generic": "Something went wrong. Try again.",
+      "ai_not_installed": "The local AI needs Claude Code, which isn't installed on this computer.",
+      "ai_not_signed_in": "Claude Code isn't signed in on this computer. Run “claude” in a terminal, sign in, then try again.",
+      "answers_too_long": "Your answers are too long. Shorten them and try again."
     },
     "match": {
       "heading": "Job match",
@@ -185,9 +190,10 @@
       }
     },
     "questions": {
-      "heading": "Add a number?",
-      "intro": "The AI wanted a fact your resume doesn't give. Add it only if it's true.",
-      "goTo": "Go to the text"
+      "heading": "Fill in the blanks",
+      "intro": "These facts are missing from your resume. Answer only what's true and leave the rest empty. Your answers are used in the next suggestions.",
+      "goTo": "Go to the text",
+      "useAnswers": "Update suggestions with my answers"
     },
     "review": {
       "heading": "Suggested rewrites",

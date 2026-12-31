@@ -1,10 +1,12 @@
 //! `POST /api/cv/improve`: proposes better wording for a CV, for review.
 //!
 //! The request body is JSON: `{ "content": CvContent, "jobDescription"?:
-//! string }`: the `content` from `POST /api/cv/extract` (with any edits the
+//! string,
+//! "answers"?: [{ path, question, answer }] }`: the `content` from `POST /api/cv/extract` (with any edits the
 //! user made) and, optionally, the text of a job ad. With a job ad, the
 //! proposals are tailored to it and `jobMatch` says which of its ATS
-//! keywords the CV has. The optional `lang`
+//! keywords the CV has. `answers` are the user's answers to earlier
+//! `questions`: facts the proposals may use. The optional `lang`
 //! query parameter (`en` or `fi`) sets the language of reasons and
 //! questions. Responds `200` with [`Improvement`]: proposals (original and
 //! proposed text, reason, the items it is based on), questions about
@@ -16,7 +18,7 @@
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Query, State};
-use cv_core::{CvContent, ImproveError, Improvement, improve_content};
+use cv_core::{Answer, CvContent, ImproveError, Improvement, improve_content};
 use serde::Deserialize;
 
 use crate::cv::SectionsQuery;
@@ -32,6 +34,9 @@ pub(crate) struct ImproveBody {
     /// against. Sent to the AI; never stored or logged.
     #[serde(default)]
     job_description: Option<String>,
+    /// The user's answers to earlier questions.
+    #[serde(default)]
+    answers: Vec<Answer>,
 }
 
 pub(crate) async fn improve(
@@ -44,16 +49,28 @@ pub(crate) async fn improve(
     let Json(body) = body.map_err(|_| ApiError::BadJson)?;
 
     let job = body.job_description.as_deref();
-    let improvement = improve_content(llm.as_ref(), &body.content, language, job)
+    let improvement = improve_content(llm.as_ref(), &body.content, language, job, &body.answers)
         .await
-        .map_err(|error| match error {
-            ImproveError::NoText => ApiError::NoText,
-            ImproveError::TooLong => ApiError::CvTooLong,
-            ImproveError::JobTooLong => ApiError::JobTooLong,
-            ImproveError::Llm(error) => ApiError::Ai(error),
-        })?;
+        .map_err(ApiError::from)?;
+    log_usage(&improvement);
+    Ok(Json(improvement))
+}
+
+impl From<ImproveError> for ApiError {
+    fn from(error: ImproveError) -> Self {
+        match error {
+            ImproveError::NoText => Self::NoText,
+            ImproveError::TooLong => Self::CvTooLong,
+            ImproveError::JobTooLong => Self::JobTooLong,
+            ImproveError::AnswersTooLong => Self::AnswersTooLong,
+            ImproveError::Llm(error) => Self::Ai(error),
+        }
+    }
+}
+
+/// Logs token usage and counts only: never CV or job text.
+pub(crate) fn log_usage(improvement: &Improvement) {
     let usage = &improvement.usage;
-    // Token usage only: never CV text.
     println!(
         "llm usage: task={} model={} input_tokens={} output_tokens={} proposals={} rejected={}",
         usage.task,
@@ -70,7 +87,6 @@ pub(crate) async fn improve(
             matched.keywords.len()
         );
     }
-    Ok(Json(improvement))
 }
 
 #[cfg(test)]

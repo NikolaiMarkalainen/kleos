@@ -36,7 +36,7 @@ pub use content::{
 };
 pub use extract::{ExtractError, Extraction, MAX_CV_CHARS, extract_content};
 pub use improve::{
-    ImproveError, Improvement, Proposal, ProposalQuestion, RejectReason, RejectedProposal,
+    Answer, ImproveError, Improvement, Proposal, ProposalQuestion, RejectReason, RejectedProposal,
     improve_content,
 };
 pub use job_match::{JobKeyword, JobMatch, KeywordImportance, KeywordKind, MAX_JOB_CHARS};

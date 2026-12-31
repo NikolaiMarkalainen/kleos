@@ -62,7 +62,14 @@ export type Improvement = {
   usage: TokenUsage
 }
 
-export type ImproveRequest = { content: CvContent; jobDescription?: string }
+/** The user's answer to a question: a fact the rewrites may use. */
+export type ImproveAnswer = { path: string; question: string; answer: string }
+
+export type ImproveRequest = {
+  content: CvContent
+  jobDescription?: string
+  answers?: ImproveAnswer[]
+}
 
 /** Longest job ad the API takes. */
 export const MAX_JOB_AD_CHARS = 15_000

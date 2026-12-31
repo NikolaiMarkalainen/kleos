@@ -40,6 +40,10 @@ pub(crate) enum ApiError {
     NoText,
     /// The job description is too long.
     JobTooLong,
+    /// No job description was sent where one is needed.
+    MissingJob,
+    /// The answers to questions are too long.
+    AnswersTooLong,
     /// The CV has more text than the AI request allows.
     CvTooLong,
     /// No AI provider is configured.
@@ -101,6 +105,16 @@ impl IntoResponse for ApiError {
                     cv_core::MAX_JOB_CHARS
                 ),
             ),
+            Self::MissingJob => (
+                StatusCode::BAD_REQUEST,
+                "missing_job",
+                "send the job description in the form field `jobDescription`".to_string(),
+            ),
+            Self::AnswersTooLong => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "answers_too_long",
+                "the answers have too much text".to_string(),
+            ),
             Self::NoText => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "no_text",
@@ -120,6 +134,16 @@ impl IntoResponse for ApiError {
                 StatusCode::TOO_MANY_REQUESTS,
                 "rate_limited",
                 "too many AI requests, try again later".to_string(),
+            ),
+            Self::Ai(LlmError::NotInstalled) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "ai_not_installed",
+                "Claude Code is not installed on this computer".to_string(),
+            ),
+            Self::Ai(LlmError::NotSignedIn) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "ai_not_signed_in",
+                "Claude Code is not signed in: run `claude` in a terminal".to_string(),
             ),
             Self::Ai(LlmError::Busy) => (
                 StatusCode::SERVICE_UNAVAILABLE,

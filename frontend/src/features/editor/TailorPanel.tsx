@@ -11,9 +11,17 @@ import { canImprove, contentFromDraft, draftText, hasTerm, targetFieldId } from 
 import type { ResumeDraft } from './draft'
 import { fieldClasses, jumpTo } from './fields'
 import { ProposalReview } from './ProposalReview'
-import { reviewFrom, type EditorAction, type ReviewQuestion } from './review'
+import {
+  answersToSend,
+  questionsWithAnswers,
+  reviewFrom,
+  type DraftAnswer,
+  type EditorAction,
+} from './review'
 
 const knownErrors = [
+  'ai_not_installed',
+  'ai_not_signed_in',
   'ai_unavailable',
   'ai_busy',
   'ai_failed',
@@ -21,6 +29,7 @@ const knownErrors = [
   'no_text',
   'cv_too_long',
   'job_too_long',
+  'answers_too_long',
 ] as const
 
 type TailorPanelProps = {
@@ -41,14 +50,24 @@ export function TailorPanel({ draft, dispatch }: TailorPanelProps) {
   const jobAd = draft.jobAd ?? ''
   const organized = draft.sections.some((s) => s.entries)
   const review = draft.review
+  const questions = questionsWithAnswers(draft)
   const tooLong = jobAd.length > MAX_JOB_AD_CHARS
 
   function check() {
     if (tooLong) return
     const { content, targets } = contentFromDraft(draft)
     const ad = jobAd.trim() || null
+    const answers = answersToSend(draft, targets)
     void run(
-      (signal) => improveCv(ad ? { content, jobDescription: ad } : { content }, signal),
+      (signal) =>
+        improveCv(
+          {
+            content,
+            ...(ad ? { jobDescription: ad } : {}),
+            ...(answers.length > 0 ? { answers } : {}),
+          },
+          signal,
+        ),
       (improvement) => dispatch({ type: 'review', review: reviewFrom(improvement, targets, ad) }),
     )
   }
@@ -131,8 +150,13 @@ export function TailorPanel({ draft, dispatch }: TailorPanelProps) {
       </div>
 
       {review?.jobMatch && <MatchSummary match={review.jobMatch} draft={draft} />}
-      {review && review.questions.length > 0 && (
-        <Questions questions={review.questions} draft={draft} />
+      {review && questions.length > 0 && (
+        <Questions
+          questions={questions}
+          draft={draft}
+          dispatch={dispatch}
+          onCheck={state.status === 'working' ? undefined : check}
+        />
       )}
       {review && <ProposalReview review={review} draft={draft} dispatch={dispatch} />}
     </section>
@@ -273,20 +297,44 @@ function KeywordGroup({ heading, hint, keywords, text, icon }: KeywordGroupProps
   )
 }
 
-function Questions({ questions, draft }: { questions: ReviewQuestion[]; draft: ResumeDraft }) {
+type QuestionsProps = {
+  questions: DraftAnswer[]
+  draft: ResumeDraft
+  dispatch: Dispatch<EditorAction>
+  /** Checks again with the answers; left out while a check is running. */
+  onCheck?: () => void
+}
+
+/** What the AI couldn't find in the resume, for the user to fill in. */
+function Questions({ questions, draft, dispatch, onCheck }: QuestionsProps) {
   const { t } = useTranslation('editor')
+  const baseId = useId()
+  const answered = questions.some((q) => q.answer.trim())
   return (
     <section aria-labelledby="editor-questions-heading" className="mt-5 border-t border-ink-700 pt-4">
       <h3 id="editor-questions-heading" className="font-semibold">
         {t('tailor.questions.heading')}
       </h3>
       <p className="mt-1 text-sm text-ink-200">{t('tailor.questions.intro')}</p>
-      <ul className="mt-3 space-y-3">
+      <ul className="mt-3 space-y-4">
         {questions.map((q, index) => {
           const fieldId = q.target ? targetFieldId(draft, q.target) : undefined
+          const answerId = `${baseId}-${index}`
           return (
-            <li key={`${q.path}-${index}`} className="text-sm">
-              <p className="text-ink-50">{q.question}</p>
+            <li key={q.question} className="text-sm">
+              <label htmlFor={answerId} className="block text-ink-50">
+                {q.question}
+              </label>
+              <textarea
+                id={answerId}
+                value={q.answer}
+                rows={2}
+                maxLength={500}
+                onChange={(event) =>
+                  dispatch({ type: 'answer', question: q, text: event.target.value })
+                }
+                className={cn(fieldClasses, 'mt-2 resize-y leading-relaxed')}
+              />
               {fieldId && (
                 <SecondaryButton className="mt-2" onClick={() => jumpTo(fieldId)}>
                   {t('tailor.questions.goTo')}
@@ -296,6 +344,11 @@ function Questions({ questions, draft }: { questions: ReviewQuestion[]; draft: R
           )
         })}
       </ul>
+      {answered && onCheck && (
+        <PrimaryButton size="sm" className="mt-4" onClick={onCheck}>
+          {t('tailor.questions.useAnswers')}
+        </PrimaryButton>
+      )}
     </section>
   )
 }

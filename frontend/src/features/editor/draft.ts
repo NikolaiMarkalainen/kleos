@@ -1,4 +1,4 @@
-import type { TailorReview } from './review'
+import type { DraftAnswer, TailorReview } from './review'
 import type {
   ContactField,
   Severity,
@@ -80,6 +80,8 @@ export type ResumeDraft = {
   jobAd?: string
   /** The latest proposed rewrites and job match, for review. */
   review?: TailorReview
+  /** The user's answers to the AI's questions, kept for the next check. */
+  answers?: DraftAnswer[]
   /** Findings about single entries, once the AI organized the resume. */
   entryFindings?: EntryFinding[]
   /** How many things the AI returned that are not in the resume (left out, never shown). */

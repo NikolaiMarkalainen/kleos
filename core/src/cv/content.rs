@@ -171,8 +171,9 @@ pub struct ContentFinding {
 pub(super) struct SourceText {
     /// Lowercase words separated by single spaces, with a space at each end.
     words: String,
-    /// The words of each line that starts with a bullet symbol.
-    bullet_lines: Vec<String>,
+    /// The words of each line known to start an item of its own: it has a
+    /// bullet symbol, or was added with [`Self::with_item_starts`].
+    item_starts: Vec<String>,
 }
 
 /// Symbols that start a bullet point.
@@ -185,11 +186,11 @@ impl SourceText {
     /// ending in a hyphen is joined to the next ("develop-" + "ment").
     pub fn new<'a>(lines: impl IntoIterator<Item = &'a str>) -> Self {
         let mut joined = String::new();
-        let mut bullet_lines = Vec::new();
+        let mut item_starts = Vec::new();
         for line in lines {
             let line = line.trim();
             if line.starts_with(BULLETS) {
-                bullet_lines.push(words(line));
+                item_starts.push(words(line));
             }
             match joined.strip_suffix('-') {
                 Some(stem) if line.starts_with(char::is_lowercase) => {
@@ -201,17 +202,24 @@ impl SourceText {
         }
         Self {
             words: format!(" {} ", words(&joined)),
-            bullet_lines,
+            item_starts,
         }
     }
 
-    /// Whether `value` starts a line that has a bullet symbol, so it is a
+    /// Also treats `lines` as starting items of their own, for bullet
+    /// points whose symbol is drawn rather than written.
+    pub fn with_item_starts<'a>(mut self, lines: impl IntoIterator<Item = &'a str>) -> Self {
+        self.item_starts.extend(lines.into_iter().map(words));
+        self
+    }
+
+    /// Whether `value` starts a line known to start an item, so it is a
     /// bullet point of its own rather than the rest of the one before it.
-    fn starts_bullet(&self, value: &str) -> bool {
+    fn starts_item(&self, value: &str) -> bool {
         let value = words(value);
         !value.is_empty()
             && self
-                .bullet_lines
+                .item_starts
                 .iter()
                 .any(|line| line.starts_with(&value) || value.starts_with(line.as_str()))
     }
@@ -446,12 +454,12 @@ impl Verifier<'_> {
     }
 
     /// Whether `item` is the rest of `previous`, split off at a line break:
-    /// it starts in lowercase, `previous` doesn't end a sentence, no bullet
-    /// symbol starts `item`, and the CV has the two right after each other.
+    /// it starts in lowercase, `previous` doesn't end a sentence, `item`
+    /// is not known to start an item of its own, and the CV has the two right after each other.
     fn continues(&self, previous: &str, item: &str) -> bool {
         item.starts_with(char::is_lowercase)
             && !previous.ends_with(['.', '!', '?', ':', ';'])
-            && !self.source.starts_bullet(item)
+            && !self.source.starts_item(item)
             && self.source.contains(&format!("{previous} {item}"))
     }
 

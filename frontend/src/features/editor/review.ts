@@ -1,4 +1,4 @@
-import type { Improvement, JobMatch } from '../../types/improve'
+import type { ImproveAnswer, Improvement, JobMatch } from '../../types/improve'
 import { bulletLines, type ContentTarget } from './content'
 import { draftReducer, type DraftAction, type ResumeDraft } from './draft'
 import { headingName } from './language'
@@ -20,6 +20,9 @@ export type ReviewItem = {
 
 export type ReviewQuestion = { path: string; question: string; target: ContentTarget | null }
 
+/** A question with what the user typed as its answer. */
+export type DraftAnswer = ReviewQuestion & { answer: string }
+
 /** The latest answer from the improve step. */
 export type TailorReview = {
   /** The job ad it was tailored to, if any. */
@@ -34,6 +37,8 @@ export type TailorReview = {
 export type ReviewAction =
   | { type: 'jobAd'; text: string }
   | { type: 'review'; review: TailorReview }
+  /** What the user typed under a question. */
+  | { type: 'answer'; question: ReviewQuestion; text: string }
   /** Accept a proposal, as proposed or as the user edited it. */
   | { type: 'accept'; id: string; text: string }
   | { type: 'reject'; id: string }
@@ -66,6 +71,39 @@ export function reviewFrom(
     })),
     heldBack: improvement.rejected.length,
   }
+}
+
+/** The latest questions, then earlier ones the user has answered; each with its answer. */
+export function questionsWithAnswers(draft: ResumeDraft): DraftAnswer[] {
+  const answers = draft.answers ?? []
+  const asked = (draft.review?.questions ?? []).map((q) => ({
+    ...q,
+    answer: answers.find((a) => a.question === q.question)?.answer ?? '',
+  }))
+  const earlier = answers.filter(
+    (a) => a.answer.trim() && !asked.some((q) => q.question === a.question),
+  )
+  return [...asked, ...earlier]
+}
+
+/**
+ * The answers to send, each at the path its job or project has in the `content` sent with
+ * it. Answers about an entry that has been removed are left out.
+ */
+export function answersToSend(
+  draft: ResumeDraft,
+  targets: Map<string, ContentTarget>,
+): ImproveAnswer[] {
+  return (draft.answers ?? []).flatMap(({ path, question, target, answer }) => {
+    const text = answer.trim()
+    if (!text) return []
+    if (target?.type !== 'bullet') return [{ path, question, answer: text }]
+    const entry = [...targets].find(
+      ([entryPath, t]) =>
+        t.type === 'bullet' && t.entryId === target.entryId && !entryPath.includes('.'),
+    )
+    return entry ? [{ path: entry[0], question, answer: text }] : []
+  })
 }
 
 const same = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
@@ -173,6 +211,11 @@ export function reviewReducer(draft: ResumeDraft, action: ReviewAction): ResumeD
       return { ...draft, jobAd: action.text }
     case 'review':
       return { ...draft, review: action.review }
+    case 'answer': {
+      const others = (draft.answers ?? []).filter((a) => a.question !== action.question.question)
+      const { path, question, target } = action.question
+      return { ...draft, answers: [...others, { path, question, target, answer: action.text }] }
+    }
     case 'accept': {
       const item = draft.review?.items.find((i) => i.id === action.id)
       const text = action.text.trim()
@@ -195,7 +238,7 @@ export function reviewReducer(draft: ResumeDraft, action: ReviewAction): ResumeD
   }
 }
 
-const reviewTypes = new Set<string>(['jobAd', 'review', 'accept', 'reject', 'undoReview'])
+const reviewTypes = new Set<string>(['jobAd', 'review', 'answer', 'accept', 'reject', 'undoReview'])
 
 /** The editor's reducer: draft changes plus review decisions. */
 export function editorReducer(draft: ResumeDraft, action: EditorAction): ResumeDraft {

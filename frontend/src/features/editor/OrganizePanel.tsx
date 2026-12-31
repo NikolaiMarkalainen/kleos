@@ -10,6 +10,8 @@ import { useOrganize } from './useOrganize'
 /** Codes with their own message here; upload errors reuse the upload screen's messages. */
 const organizeErrors = [
   'ai_unavailable',
+  'ai_not_installed',
+  'ai_not_signed_in',
   'ai_busy',
   'ai_failed',
   'rate_limited',

@@ -9,6 +9,7 @@
 //! - `POST /api/cv/sections`: see [`cv`].
 //! - `POST /api/cv/extract`: see [`extract`] (AI; limited per IP address).
 //! - `POST /api/cv/improve`: see [`improve`] (AI; limited per IP address).
+//! - `POST /api/cv/tailor`: see [`tailor`] (AI; limited per IP address).
 
 pub mod cors;
 pub mod cv;
@@ -18,6 +19,7 @@ pub mod improve;
 pub mod pdf;
 pub mod rate_limit;
 pub mod state;
+pub mod tailor;
 
 #[cfg(test)]
 mod test_util;
@@ -57,6 +59,7 @@ pub fn router_with<S: AsRef<str>>(
     let ai = Router::new()
         .route("/api/cv/extract", post(extract::extract_upload))
         .route("/api/cv/improve", post(improve::improve))
+        .route("/api/cv/tailor", post(tailor::tailor_upload))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             rate_limit::limit,
