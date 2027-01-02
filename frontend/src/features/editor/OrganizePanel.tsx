@@ -79,8 +79,8 @@ export function OrganizePanel({ reportId, draft, dispatch, organizer }: Organize
                   {t('organize.missing', { count: missing.length })}
                 </p>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-200">
-                  {missing.map((line) => (
-                    <li key={line} lang={draft.language}>
+                  {missing.map((line, index) => (
+                    <li key={index} lang={draft.language}>
                       {line}
                     </li>
                   ))}

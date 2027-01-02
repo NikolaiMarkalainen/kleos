@@ -229,7 +229,9 @@ export function TailorPanel({
           questions={questions}
           draft={draft}
           dispatch={dispatch}
-          onCheck={state.status === 'working' ? undefined : check}
+          working={state.status === 'working'}
+          error={errorText}
+          onCheck={check}
         />
       )}
       {review && <ProposalReview review={review} draft={draft} dispatch={dispatch} />}
@@ -375,55 +377,90 @@ type QuestionsProps = {
   questions: DraftAnswer[]
   draft: ResumeDraft
   dispatch: Dispatch<EditorAction>
-  /** Checks again with the answers; left out while a check is running. */
-  onCheck?: () => void
+  /** A check is running. */
+  working: boolean
+  /** Why the last check failed; also announced at the top of the panel. */
+  error: string | null
+  /** Checks again with the answers. */
+  onCheck: () => void
 }
 
 /** What the AI couldn't find in the resume, for the user to fill in. */
-function Questions({ questions, draft, dispatch, onCheck }: QuestionsProps) {
-  const goTo = useGoTo()
+function Questions({ questions, draft, dispatch, working, error, onCheck }: QuestionsProps) {
   const { t } = useTranslation('editor')
-  const baseId = useId()
   const answered = questions.some((q) => q.answer.trim())
+  const isNew = (q: DraftAnswer) =>
+    draft.review?.questions.some((asked) => asked.question === q.question) ?? false
+  const asked = questions.filter(isNew)
+  const earlier = questions.filter((q) => !isNew(q))
   return (
     <section aria-labelledby="editor-questions-heading" className="mt-5 border-t border-ink-700 pt-4">
       <h3 id="editor-questions-heading" className="font-semibold">
         {t('tailor.questions.heading')}
       </h3>
       <p className="mt-1 text-sm text-ink-200">{t('tailor.questions.intro')}</p>
-      <ul className="mt-3 space-y-4">
-        {questions.map((q, index) => {
-          const fieldId = q.target ? targetFieldId(draft, q.target) : undefined
-          const answerId = `${baseId}-${index}`
-          return (
-            <li key={q.question} className="text-sm">
-              <label htmlFor={answerId} className="block text-ink-50">
-                {q.question}
-              </label>
-              <textarea
-                id={answerId}
-                value={q.answer}
-                rows={2}
-                maxLength={500}
-                onChange={(event) =>
-                  dispatch({ type: 'answer', question: q, text: event.target.value })
-                }
-                className={cn(fieldClasses, 'mt-2 resize-y leading-relaxed')}
-              />
-              {fieldId && (
-                <SecondaryButton className="mt-2" onClick={() => goTo(fieldId)}>
-                  {t('tailor.questions.goTo')}
-                </SecondaryButton>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-      {answered && onCheck && (
-        <PrimaryButton size="sm" className="mt-4" onClick={onCheck}>
-          {t('tailor.questions.useAnswers')}
+      <QuestionFields questions={asked} draft={draft} dispatch={dispatch} />
+      {earlier.length > 0 && (
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer text-ink-200 hover:text-ink-50">
+            {t('tailor.questions.earlier', { count: earlier.length })}
+          </summary>
+          <QuestionFields questions={earlier} draft={draft} dispatch={dispatch} />
+        </details>
+      )}
+      {error && !working && (
+        <p className="mt-4 flex gap-2 text-sm text-ink-50">
+          <span aria-hidden="true" className={severityStyle.critical.text}>
+            {severityStyle.critical.icon}
+          </span>
+          {error}
+        </p>
+      )}
+      {answered && (
+        <PrimaryButton size="sm" className="mt-4" disabled={working} onClick={onCheck}>
+          {working ? t('tailor.questions.updating') : t('tailor.questions.useAnswers')}
         </PrimaryButton>
       )}
     </section>
+  )
+}
+
+function QuestionFields({
+  questions,
+  draft,
+  dispatch,
+}: Pick<QuestionsProps, 'questions' | 'draft' | 'dispatch'>) {
+  const goTo = useGoTo()
+  const { t } = useTranslation('editor')
+  const baseId = useId()
+  return (
+    <ul className="mt-3 space-y-4">
+      {questions.map((q, index) => {
+        const fieldId = q.target ? targetFieldId(draft, q.target) : undefined
+        const answerId = `${baseId}-${index}`
+        return (
+          <li key={q.question} className="text-sm">
+            <label htmlFor={answerId} className="block text-ink-50">
+              {q.question}
+            </label>
+            <textarea
+              id={answerId}
+              value={q.answer}
+              rows={2}
+              maxLength={500}
+              onChange={(event) =>
+                dispatch({ type: 'answer', question: q, text: event.target.value })
+              }
+              className={cn(fieldClasses, 'mt-2 resize-y leading-relaxed')}
+            />
+            {fieldId && (
+              <SecondaryButton className="mt-2" onClick={() => goTo(fieldId)}>
+                {t('tailor.questions.goTo')}
+              </SecondaryButton>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

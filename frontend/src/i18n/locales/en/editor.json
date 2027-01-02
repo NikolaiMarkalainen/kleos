@@ -238,7 +238,10 @@
       "heading": "Fill in the blanks",
       "intro": "These facts are missing from your resume. Answer only what's true and leave the rest empty. Your answers are used in the next suggestions.",
       "goTo": "Go to the text",
-      "useAnswers": "Update suggestions with my answers"
+      "useAnswers": "Update suggestions with my answers",
+      "updating": "Updating suggestions… 10 to 30 seconds",
+      "earlier_one": "{{count}} answer you already gave",
+      "earlier_other": "{{count}} answers you already gave"
     },
     "review": {
       "heading": "Suggested rewrites",

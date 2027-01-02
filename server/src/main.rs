@@ -72,8 +72,7 @@ fn llm_from_env(kind: ProviderKind) -> Result<Option<Arc<dyn LlmProvider>>, Stri
         .filter(|model| !model.trim().is_empty());
     if kind == ProviderKind::ClaudeCode {
         let model = model.unwrap_or_else(|| claude_code::DEFAULT_MODEL.to_string());
-        let provider = ClaudeCodeProvider::new(claude_program(), model.clone())
-            .map_err(|error| error.to_string())?;
+        let provider = ClaudeCodeProvider::new(claude_program(), model.clone());
         println!("AI features on through local Claude Code, model {model}");
         return Ok(Some(Arc::new(provider)));
     }

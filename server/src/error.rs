@@ -153,12 +153,16 @@ impl IntoResponse for ApiError {
                 "ai_busy",
                 "the AI service is busy, try again in a moment".to_string(),
             ),
-            // Details stay on the server: they are not the user's to fix.
-            Self::Ai(_) => (
-                StatusCode::BAD_GATEWAY,
-                "ai_failed",
-                "the AI could not read this CV, try again later".to_string(),
-            ),
+            // Details stay on the server: they are not the user's to fix. They
+            // never include CV or job text.
+            Self::Ai(error) => {
+                eprintln!("ai request failed: {error}");
+                (
+                    StatusCode::BAD_GATEWAY,
+                    "ai_failed",
+                    "the AI could not read this CV, try again later".to_string(),
+                )
+            }
             Self::Github(GithubError::BadName | GithubError::NotFound) => (
                 StatusCode::NOT_FOUND,
                 "github_not_found",

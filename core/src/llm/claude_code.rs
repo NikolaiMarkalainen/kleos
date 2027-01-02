@@ -44,26 +44,19 @@ pub struct ClaudeCodeProvider {
     program: PathBuf,
     model: String,
     timeout: Duration,
-    /// Empty folder to run in; removed with the provider.
-    folder: TempDir,
     slots: Semaphore,
 }
 
 impl ClaudeCodeProvider {
     /// A provider running `program` (a path, or a name on `PATH`) with
     /// `model` (an alias such as `sonnet`, or a model id).
-    ///
-    /// # Errors
-    /// [`LlmError::Failed`] if the empty working folder can't be created.
-    pub fn new(program: impl Into<PathBuf>, model: impl Into<String>) -> Result<Self, LlmError> {
-        Ok(Self {
+    pub fn new(program: impl Into<PathBuf>, model: impl Into<String>) -> Self {
+        Self {
             program: program.into(),
             model: model.into(),
             timeout: TIMEOUT,
-            folder: TempDir::new()
-                .map_err(|_| LlmError::Failed("could not create a working folder".into()))?,
             slots: Semaphore::new(MAX_CONCURRENT),
-        })
+        }
     }
 
     async fn call(&self, request: JsonRequest) -> Result<JsonReply, LlmError> {
@@ -81,6 +74,10 @@ impl ClaudeCodeProvider {
     /// Runs Claude Code once; its standard output. The process is killed if
     /// the future is dropped (a timeout or a cancelled request).
     async fn run(&self, request: &JsonRequest) -> Result<Vec<u8>, LlmError> {
+        // An empty folder to run in, made anew each time: one kept for the whole
+        // life of the server can be deleted by a cleanup of the temp folder.
+        let folder = TempDir::new()
+            .map_err(|_| LlmError::Failed("could not create a working folder".into()))?;
         let mut schema = request.schema.clone();
         if let Some(schema) = schema.as_object_mut() {
             schema.remove("$schema");
@@ -101,7 +98,7 @@ impl ClaudeCodeProvider {
             ])
             .args(["--json-schema", &schema.to_string()])
             .args(["--system-prompt", &request.system])
-            .current_dir(self.folder.path())
+            .current_dir(folder.path())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -254,7 +251,7 @@ mod tests {
         let path = folder.path().join("claude");
         std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).expect("write script");
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-        ClaudeCodeProvider::new(path, "sonnet").expect("provider")
+        ClaudeCodeProvider::new(path, "sonnet")
     }
 
     #[tokio::test]
@@ -303,8 +300,7 @@ echo '{{"is_error":false,"structured_output":{{"ok":1}},"usage":{{"input_tokens"
             Err(LlmError::NotSignedIn)
         );
 
-        let missing =
-            ClaudeCodeProvider::new(folder.path().join("nothing"), "sonnet").expect("provider");
+        let missing = ClaudeCodeProvider::new(folder.path().join("nothing"), "sonnet");
         assert_eq!(
             missing.complete_json(request()).await,
             Err(LlmError::NotInstalled)

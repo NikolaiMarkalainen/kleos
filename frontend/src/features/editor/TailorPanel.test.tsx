@@ -11,7 +11,7 @@ const report = cvSections({
 })
 
 /** Answers organize with the sample extraction, and improve with `improveAnswer`. */
-function mockApi(improveAnswer: () => Response = () => Response.json(improvement())) {
+function mockApi(improveAnswer: () => Response | Promise<Response> = () => Response.json(improvement())) {
   const fetchMock = vi.fn((url: string) =>
     Promise.resolve(url.includes('/extract') ? Response.json(extraction()) : improveAnswer()),
   )
@@ -169,8 +169,29 @@ describe('TailorPanel', () => {
       },
     ])
     // Not asked again, but still there to change.
+    await user.click(await within(tailor).findByText('1 answer you already gave'))
     expect(await within(tailor).findByRole('textbox', { name: /How many customers/ })).toHaveValue('About 200')
     expect(within(tailor).queryByRole('textbox', { name: /Kubernetes/ })).not.toBeInTheDocument()
+  })
+
+  it('shows next to the answers that an update is running, and why it failed', async () => {
+    let fail: (response: Response) => void = () => {}
+    const answers = [
+      () => Response.json(improvement()),
+      () => new Promise<Response>((resolve) => (fail = resolve)),
+    ]
+    mockApi(() => answers.shift()!())
+    const { user, tailor } = await organized()
+    await user.click(within(tailor).getByRole('button', { name: 'Suggest rewrites' }))
+    const blanks = await within(tailor).findByRole('region', { name: 'Fill in the blanks' })
+    await user.type(within(blanks).getByRole('textbox', { name: /How many customers/ }), 'About 200')
+    await user.click(within(blanks).getByRole('button', { name: /Update suggestions/ }))
+    expect(within(blanks).getByRole('button', { name: /Updating suggestions/ })).toBeDisabled()
+
+    fail(Response.json({ error: { code: 'ai_busy', message: 'x' } }, { status: 503 }))
+    expect(await within(blanks).findByRole('button', { name: /Update suggestions/ })).toBeEnabled()
+    expect(blanks).toHaveTextContent(within(tailor).getByRole('alert').textContent!.replace(/^\W+/, ''))
+    expect(within(blanks).getByRole('textbox', { name: /How many customers/ })).toHaveValue('About 200')
   })
 
   it('measures the same ad against the same keywords, and a new ad against new ones', async () => {
