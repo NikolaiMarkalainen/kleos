@@ -41,9 +41,11 @@ const sectionHeading = 'text-2xl font-semibold tracking-tight text-balance sm:te
 type LandingScreenProps = {
   /** Opens the editor for the checked resume. */
   onEditResume?: () => void
+  /** Opens the editor and tailors the checked resume to this job ad. */
+  onTailorResume?: (jobAd: string) => void
 }
 
-export function LandingScreen({ onEditResume }: LandingScreenProps) {
+export function LandingScreen({ onEditResume, onTailorResume }: LandingScreenProps) {
   const { t } = useTranslation('landing')
   const fileInput = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLDivElement>(null)
@@ -102,6 +104,7 @@ export function LandingScreen({ onEditResume }: LandingScreenProps) {
               ref={statusRef}
               state={uploadState}
               onEdit={onEditResume}
+              onTailor={onTailorResume}
               onDelete={deleteReport}
             />
           </div>

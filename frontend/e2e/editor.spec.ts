@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 /** A one-page text PDF with made-up content ("Jane Example"); no real person. */
 const SAMPLE_RESUME = path.join(
@@ -8,6 +8,16 @@ const SAMPLE_RESUME = path.join(
   'fixtures',
   'sample-resume.pdf',
 )
+
+/** Opens a tab of the editor. */
+const openTab = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Editor' }).getByRole('button', { name }).click()
+/** Opens a part of the resume from the list of parts; on a phone that list is behind an open part. */
+async function openPart(page: Page, name: string | RegExp) {
+  const done = page.getByRole('button', { name: 'Done', exact: true })
+  if (await done.isVisible()) await done.click()
+  await page.getByRole('navigation', { name: 'Parts of your resume' }).getByRole('button', { name }).click()
+}
 
 const viewports = [
   { name: 'mobile', width: 360, height: 740 },
@@ -32,8 +42,13 @@ for (const { name, width, height } of viewports) {
 
       const suggestions = page.getByRole('region', { name: 'Suggestions' })
       await expect(suggestions).toContainText('0 of 6 fixed')
+      // Each new section opens, ready to fill in.
       await page.getByRole('button', { name: 'Add Education section' }).click()
+      await expect(page.getByRole('textbox', { name: 'Start' })).toBeFocused()
+      await expect(suggestions).toBeHidden()
+      await openPart(page, 'Overview')
       await page.getByRole('button', { name: 'Add Summary section' }).click()
+      await openPart(page, 'Overview')
       await expect(suggestions).toContainText('2 of 6 fixed')
 
       // Contact details: phone and LinkedIn are checked; location is marked done by hand.
@@ -41,6 +56,7 @@ for (const { name, width, height } of viewports) {
       const contact = page.getByRole('textbox', { name: 'Name and contact details' })
       await expect(contact).toBeFocused()
       await contact.fill('Jane Example\njane@example.com\n+358 40 000 0000\nlinkedin.com/in/jane-example')
+      await openPart(page, 'Overview')
       await expect(suggestions).toContainText('4 of 6 fixed')
       await page.getByRole('button', { name: 'Mark as done' }).click()
       await expect(suggestions).toContainText('5 of 6 fixed')
@@ -49,7 +65,9 @@ for (const { name, width, height } of viewports) {
       await expect(headings).toHaveText(['Summary', 'Experience', 'Education', 'Skills'])
       await expect(preview).toContainText('+358 40 000 0000')
 
-      await page.getByRole('textbox', { name: 'Text' }).first().fill('Engineer who ships.')
+      await openPart(page, 'Summary')
+      await page.getByRole('textbox', { name: 'Text' }).fill('Engineer who ships.')
+      await page.getByRole('button', { name: 'Done', exact: true }).click()
       await expect(preview).toContainText('Engineer who ships.')
 
       const overflow = await page.evaluate(
@@ -66,6 +84,7 @@ for (const { name, width, height } of viewports) {
         .getByRole('article', { name: 'Resume preview' })
         .getByRole('heading', { name: 'Education' })
       await page.getByRole('button', { name: 'Add Education section' }).click()
+      await expect(page.getByRole('textbox', { name: 'Start' })).toBeFocused()
 
       // The editor's own back button returns to the report.
       await page.getByRole('button', { name: /Back to your report|Report/ }).click()
@@ -88,6 +107,51 @@ for (const { name, width, height } of viewports) {
   })
 }
 
+test('clicking the resume opens that part beside it, and printing ignores it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/')
+  await page.getByTestId('resume-file-input').setInputFiles(SAMPLE_RESUME)
+  await page.getByRole('button', { name: 'Edit your resume' }).click()
+  const preview = page.getByRole('article', { name: 'Resume preview' })
+  const contact = page.getByRole('textbox', { name: 'Name and contact details' })
+  const text = page.getByRole('textbox', { name: 'Text' })
+  await expect(contact).toBeHidden()
+  await expect(text).toBeHidden()
+
+  await preview.getByText('Jane Example').click()
+  await expect(contact).toBeVisible()
+  await preview.getByText('Software Engineer, Example Corp').click()
+  await expect(text).toBeVisible()
+  await expect(contact).toBeHidden()
+  await expect(text).toBeInViewport()
+  const selected = preview.locator('[data-selected]')
+  await expect(selected).toHaveCSS('outline-style', 'solid')
+
+  await page.emulateMedia({ media: 'print' })
+  await expect(selected).toHaveCSS('outline-style', 'none')
+  await expect(selected).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(text).toBeHidden()
+})
+
+test('printing from a phone with a part open shows the resume', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto('/')
+  await page.getByTestId('resume-file-input').setInputFiles(SAMPLE_RESUME)
+  await page.getByRole('button', { name: 'Edit your resume' }).click()
+  // Every tab fits, without scrolling sideways.
+  for (const name of ['Edit', 'Tailor to a job', 'Cover letter', 'Finnish copy']) {
+    await expect(
+      page.getByRole('navigation', { name: 'Editor' }).getByRole('button', { name }),
+    ).toBeInViewport({ ratio: 1 })
+  }
+  await openPart(page, 'Experience')
+  const preview = page.getByRole('article', { name: 'Resume preview' })
+  await expect(preview).toBeHidden()
+  await page.emulateMedia({ media: 'print' })
+  await expect(preview).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Text' })).toBeHidden()
+})
+
 test('printing shows only the resume', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
@@ -107,12 +171,17 @@ test('a long resume scrolls inside the preview on desktop', async ({ page }) => 
   await page.getByTestId('resume-file-input').setInputFiles(SAMPLE_RESUME)
   await page.getByRole('button', { name: 'Edit your resume' }).click()
   const longText = Array.from({ length: 60 }, (_, i) => `• Achievement number ${i + 1}`).join('\n')
-  await page.getByRole('textbox', { name: 'Text' }).first().fill(longText)
+  await openPart(page, 'Experience')
+  await page.getByRole('textbox', { name: 'Text' }).fill(longText)
 
-  // The article sits in a frame that measures the column; the frame's parent scrolls.
-  const scroller = page.getByRole('article', { name: 'Resume preview' }).locator('../..')
-  const box = await scroller.boundingBox()
-  expect(box!.y + box!.height).toBeLessThanOrEqual(800)
+  // The preview is a column that fits the window and scrolls on its own.
+  const scroller = page.getByRole('region', { name: 'Preview' })
+  await expect
+    .poll(async () => {
+      const box = await scroller.boundingBox()
+      return box!.y + box!.height
+    })
+    .toBeLessThanOrEqual(800)
   await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight))
   await expect(page.getByText('Achievement number 60', { exact: true })).toBeInViewport()
 })
@@ -139,6 +208,7 @@ test('adds an optional photo beside the name, kept after a reload', async ({ pag
   await page.getByRole('button', { name: 'Edit your resume' }).click()
 
   const preview = page.getByRole('article', { name: 'Resume preview' })
+  await openPart(page, 'Contact details')
   const toggle = page.getByRole('checkbox', { name: 'Add a photo to my resume' })
   await expect(toggle).not.toBeChecked()
   await expect(toggle).toHaveAccessibleDescription(/In the US, UK and Canada, leave it out/)
@@ -154,6 +224,7 @@ test('adds an optional photo beside the name, kept after a reload', async ({ pag
   await page.reload()
   await expect(photo).toBeVisible()
 
+  await openPart(page, 'Contact details')
   await page.getByRole('button', { name: 'Remove photo' }).click()
   await expect(preview.getByRole('img')).toHaveCount(0)
 
@@ -172,12 +243,18 @@ test('writes the resume in Finnish, kept after a reload', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit your resume' }).click()
 
   const preview = page.getByRole('article', { name: 'Resume preview' })
+  await openTab(page, 'Finnish copy')
+  await page.getByText('This resume is in English. Not right?').click()
   await page.getByRole('radio', { name: 'Finnish (Suomi)' }).check()
+  await openTab(page, 'Edit')
   await page.getByRole('button', { name: 'Add Education section' }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(preview.getByRole('heading')).toHaveText(['Työkokemus', 'Koulutus', 'Osaaminen'])
   await expect(preview).toHaveAttribute('lang', 'fi')
 
   await page.reload()
+  await openTab(page, 'English copy')
+  await page.getByText('This resume is in Finnish. Not right?').click()
   await expect(page.getByRole('radio', { name: 'Finnish (Suomi)' })).toBeChecked()
   await expect(preview.getByRole('heading')).toHaveText(['Työkokemus', 'Koulutus', 'Osaaminen'])
 

@@ -53,6 +53,16 @@ const organized = {
   usage: { task: 'cv_extract', model: 'test', inputTokens: 1, outputTokens: 1 },
 }
 
+/** Opens a tab of the editor. */
+const openTab = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Editor' }).getByRole('button', { name }).click()
+/** Opens a part of the resume from the list of parts; on a phone that list is behind an open part. */
+async function openPart(page: Page, name: string | RegExp) {
+  const done = page.getByRole('button', { name: 'Done', exact: true })
+  if (await done.isVisible()) await done.click()
+  await page.getByRole('navigation', { name: 'Parts of your resume' }).getByRole('button', { name }).click()
+}
+
 async function openEditor(page: Page, width: number) {
   await page.setViewportSize({ width, height: 800 })
   await page.goto('/')
@@ -68,8 +78,11 @@ for (const width of [360, 1280]) {
 
     await panel.getByRole('button', { name: /Organize into fields/ }).click()
     await expect(panel).toContainText('Organized into fields')
+    await openPart(page, /experience/i)
+    await page.getByRole('button', { name: 'Edit Software Engineer' }).click()
     await expect(page.getByRole('textbox', { name: 'Job title' })).toHaveValue('Software Engineer')
     await expect(page.getByRole('textbox', { name: 'Employer' })).toHaveValue('Example Corp')
+    await openPart(page, 'Overview')
 
     const preview = page.getByRole('article', { name: 'Resume preview' })
     await expect(preview.getByText('Jan 2022 – Mar 2024')).toBeVisible()
@@ -78,18 +91,22 @@ for (const width of [360, 1280]) {
     await expect(suggestions).toContainText('0 of 7 fixed')
     await suggestions.getByRole('button', { name: 'Go to the entry' }).click()
     await expect(page.getByRole('textbox', { name: 'Job title' })).toBeFocused()
-    await page.getByRole('textbox', { name: 'Highlights' }).fill('Shipped the billing service')
+    await page.getByRole('textbox', { name: 'Job description' }).fill('Shipped the billing service')
+    await openPart(page, 'Overview')
     await expect(suggestions).toContainText('1 of 7 fixed')
     await expect(preview.getByRole('listitem').first()).toHaveText('Shipped the billing service')
 
     // The organized draft survives a reload; the PDF itself is not kept.
     await page.reload()
-    await expect(page.getByRole('textbox', { name: 'Highlights' })).toHaveValue(
+    await openPart(page, /experience/i)
+    await page.getByRole('button', { name: 'Edit Software Engineer' }).click()
+    await expect(page.getByRole('textbox', { name: 'Job description' })).toHaveValue(
       'Shipped the billing service',
     )
+    await openPart(page, 'Overview')
     await page.getByRole('button', { name: 'Undo organizing' }).click()
     await expect(page.getByRole('textbox', { name: 'Job title' })).toHaveCount(0)
-    await expect(page.getByText(/we need your PDF again/)).toBeVisible()
+    await expect(panel.getByText(/we need your PDF again/)).toBeVisible()
 
     // Nothing overflows sideways on a phone.
     const scrollWidth = await page.evaluate<number>('document.documentElement.scrollWidth')
@@ -108,6 +125,7 @@ test('explains when the server has no AI', async ({ page }) => {
   const panel = await openEditor(page, 1280)
   await panel.getByRole('button', { name: /Organize into fields/ }).click()
   await expect(panel.getByRole('alert')).toHaveText(/isn't available right now/)
+  await openPart(page, /experience/i)
   await expect(page.getByRole('textbox', { name: 'Text' }).first()).toBeVisible()
 })
 
@@ -148,12 +166,13 @@ for (const width of [360, 1280]) {
       sent = route.request().postDataJSON()
       return route.fulfill({ json: improved })
     })
-    const panel = await openEditor(page, width)
-    await panel.getByRole('button', { name: /Organize into fields/ }).click()
-
+    // Straight from the report: one click sorts the resume, then tailors it.
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    await page.getByTestId('resume-file-input').setInputFiles(SAMPLE_RESUME)
+    await page.getByRole('textbox', { name: 'Job ad' }).fill('Kubernetes and TypeScript')
+    await page.getByRole('button', { name: 'Tailor my resume' }).click()
     const tailor = page.getByRole('region', { name: 'Tailor to a job' })
-    await tailor.getByRole('textbox', { name: 'Job ad (optional)' }).fill('Kubernetes and TypeScript')
-    await tailor.getByRole('button', { name: /Check match/ }).click()
 
     const match = tailor.getByRole('region', { name: 'Job match' })
     await expect(match).toContainText('40 of 100')
@@ -178,6 +197,7 @@ for (const width of [360, 1280]) {
 
     // Decisions and the job ad survive a reload.
     await page.reload()
+    await openTab(page, 'Tailor to a job')
     await expect(page.getByRole('region', { name: 'Suggested rewrites' })).toContainText('1 of 1 reviewed')
     await expect(page.getByRole('textbox', { name: 'Job ad (optional)' })).toHaveValue(
       'Kubernetes and TypeScript',
@@ -224,22 +244,33 @@ for (const width of [360, 1280]) {
     })
     const panel = await openEditor(page, width)
     await panel.getByRole('button', { name: /Organize into fields/ }).click()
+    await expect(panel).toContainText('Organized into fields')
 
-    await page.getByRole('button', { name: /Create Finnish version/ }).click()
+    await openTab(page, 'Finnish copy')
+    await page.getByRole('button', { name: /Create Finnish copy/ }).click()
     const preview = page.getByRole('article', { name: 'Resume preview' })
     await expect(preview).toHaveAttribute('lang', 'fi')
     await expect(preview).toContainText('Ohjelmistokehittäjä')
     await expect(page.getByText('1 line to check')).toBeVisible()
     await page.getByRole('radio', { name: 'English' }).first().check()
     await expect(preview).toContainText('Software Engineer')
-    await expect(page.getByText('Your Finnish version matches this text.')).toBeVisible()
+    await expect(page.getByText('Your Finnish copy matches this text.')).toBeVisible()
 
-    const letter = page.getByRole('region', { name: 'Cover letter' })
-    await expect(letter).toContainText('Paste a job ad')
-    await page.getByRole('textbox', { name: 'Job ad (optional)' }).fill('Rust developer')
+    const letter = page.getByRole('region', { name: 'Cover letter', exact: true })
+    // The switch in the top bar does the same from any tab.
+    const versions = page.getByRole('group', { name: 'Version to edit and print' }).first()
+    await versions.getByRole('button', { name: 'Finnish' }).click()
+    await expect(preview).toContainText('Ohjelmistokehittäjä')
+    await versions.getByRole('button', { name: 'English' }).click()
+    await openTab(page, 'Cover letter')
+    await expect(letter.getByRole('button', { name: /Write cover letters/ })).toBeDisabled()
+    await letter.getByRole('textbox', { name: 'Job ad for the letter' }).fill('Rust developer')
+    await openTab(page, 'Tailor to a job')
+    await expect(page.getByRole('textbox', { name: 'Job ad (optional)' })).toHaveValue('Rust developer')
+    await openTab(page, 'Cover letter')
     await letter.getByRole('textbox', { name: /Why do you want/ }).fill('I like trains')
     await letter.getByRole('button', { name: /Write cover letters/ }).click()
-    await expect(letter.getByRole('textbox', { name: 'Letter' })).toHaveValue(/I know Kafka/)
+    await expect(letter.getByRole('textbox', { name: 'Letter', exact: true })).toHaveValue(/I know Kafka/)
     await expect(letter).toContainText('check these: Kafka')
     expect(sent).toMatchObject({ jobDescription: 'Rust developer', motivation: 'I like trains' })
 
@@ -247,6 +278,7 @@ for (const width of [360, 1280]) {
     await letter.getByRole('radio', { name: /Finnish/ }).check()
     await letter.getByRole('textbox', { name: 'Subject' }).fill('Hakemus: kehittäjä')
     await page.reload()
+    await openTab(page, 'Cover letter')
     await letter.getByRole('radio', { name: /Finnish/ }).check()
     await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue('Hakemus: kehittäjä')
 
@@ -264,3 +296,87 @@ for (const width of [360, 1280]) {
     await expect(page.getByRole('heading', { name: 'Hakemus: kehittäjä' })).toHaveCount(0)
   })
 }
+
+test('adds a job by hand, and a project from a GitHub link', async ({ page }) => {
+  await page.route('**/api/cv/projects**', (route) =>
+    route.fulfill({
+      json: {
+        projects: [
+          {
+            id: 'jane/chess',
+            name: 'Chess',
+            technologies: ['TypeScript'],
+            highlights: ['Built a chess game.'],
+            toCheck: [],
+          },
+        ],
+        usage: { task: 'project_descriptions', model: 'test', inputTokens: 1, outputTokens: 1 },
+      },
+    }),
+  )
+  await openEditor(page, 360)
+  const preview = page.getByRole('article', { name: 'Resume preview' })
+
+  await openPart(page, /experience/i)
+  await page.getByRole('button', { name: 'Edit as separate entries' }).click()
+  await page.getByRole('button', { name: 'Add a job' }).click()
+  await expect(page.getByRole('textbox', { name: 'Start' }).last()).toBeFocused()
+  await page.keyboard.type('01/2020')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(preview).toContainText('01/2020')
+
+  await page.getByRole('combobox', { name: 'Add a section' }).selectOption('projects')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  // A new section opens at its first entry; the GitHub tool is one step up.
+  await page.getByRole('button', { name: 'Back to Projects' }).click()
+  const github = page.getByRole('region', { name: 'Describe a project from GitHub' })
+  await github.getByRole('textbox', { name: 'GitHub link' }).fill('github.com/jane/chess')
+  await github.getByRole('button', { name: 'Look up' }).click()
+  await github.getByRole('button', { name: 'Add to my projects' }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(preview).toContainText('Built a chess game.')
+  const overflow = await page.evaluate<number>(
+    'document.documentElement.scrollWidth - window.innerWidth',
+  )
+  expect(overflow).toBeLessThanOrEqual(0)
+})
+
+test('writes a profile on request and checks the contact details', async ({ page }) => {
+  await page.route('**/api/cv/profile**', (route) =>
+    route.fulfill({
+      json: {
+        text: 'Engineer who ships in Rust.',
+        reason: 'Leads with Rust.',
+        toCheck: [],
+        usage: { task: 'cv_profile', model: 'test', inputTokens: 1, outputTokens: 1 },
+      },
+    }),
+  )
+  await openEditor(page, 360)
+  const preview = page.getByRole('article', { name: 'Resume preview' })
+
+  await openPart(page, 'Contact details')
+  await page.getByRole('textbox', { name: 'Name and contact details' }).fill('JANE EXAMPLE\njane@gmial.com')
+  const checks = page.getByRole('region', { name: 'Name and contact details check' })
+  await checks.getByRole('button', { name: 'Change to Jane Example' }).click()
+  await checks.getByRole('button', { name: 'Change to jane@gmail.com' }).click()
+  await expect(checks.getByRole('button')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(preview).toContainText('jane@gmail.com')
+
+  const add = page.getByRole('combobox', { name: 'Add a section' })
+  if (await add.locator('option[value="summary"]').count()) {
+    await add.selectOption('summary')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+  }
+  const writer = page.getByRole('region', { name: 'Write my profile with AI' })
+  await writer.getByRole('textbox', { name: /What should it say/ }).fill('Short')
+  await writer.getByRole('button', { name: 'Write my profile' }).click()
+  await writer.getByRole('button', { name: 'Use this profile' }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(preview).toContainText('Engineer who ships in Rust.')
+  const overflow = await page.evaluate<number>(
+    'document.documentElement.scrollWidth - window.innerWidth',
+  )
+  expect(overflow).toBeLessThanOrEqual(0)
+})

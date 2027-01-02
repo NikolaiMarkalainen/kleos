@@ -26,6 +26,8 @@ type UploadStatusProps = {
   state: UploadState
   /** Opens the editor for the checked resume. */
   onEdit?: () => void
+  /** Opens the editor and tailors the resume to this job ad. */
+  onTailor?: (jobAd: string) => void
   /** Deletes the report and its edits from this tab. */
   onDelete?: () => void
   ref?: Ref<HTMLDivElement>
@@ -35,7 +37,7 @@ type UploadStatusProps = {
  * Says what happened to the uploaded resume. Always rendered, so screen readers
  * announce each change through its live region.
  */
-export function UploadStatus({ state, onEdit, onDelete, ref }: UploadStatusProps) {
+export function UploadStatus({ state, onEdit, onTailor, onDelete, ref }: UploadStatusProps) {
   const { t } = useTranslation('upload')
   const deletedRef = useRef<HTMLParagraphElement>(null)
 
@@ -79,6 +81,7 @@ export function UploadStatus({ state, onEdit, onDelete, ref }: UploadStatusProps
           fileName={state.fileName}
           result={state.result}
           onEdit={onEdit}
+          onTailor={onTailor}
           onDelete={onDelete}
         />
       )}

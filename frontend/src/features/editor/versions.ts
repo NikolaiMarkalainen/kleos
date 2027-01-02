@@ -35,7 +35,7 @@ export const otherLanguage = (language: ResumeLanguage): ResumeLanguage =>
   language === 'fi' ? 'en' : 'fi'
 
 /** What belongs to the whole application, not to one language version. */
-const sharedKeys = ['photo', 'jobAd', 'motivation', 'letters', 'trends'] as const
+const sharedKeys = ['photo', 'jobAd', 'motivation', 'letters', 'trends', 'profileNotes'] as const
 
 function split(draft: ResumeDraft) {
   const { otherVersion: _other, ...version } = draft
@@ -55,13 +55,14 @@ function switchTo(draft: ResumeDraft, next: ResumeDraft): ResumeDraft {
 
 /** Keeps the other version and the letters when organizing (or its undo) replaces the draft. */
 export function keepApplication(before: ResumeDraft, after: ResumeDraft): ResumeDraft {
-  const { otherVersion, jobAd, motivation, letters } = before
+  const { otherVersion, jobAd, motivation, letters, profileNotes } = before
   return {
     ...after,
     ...(otherVersion && { otherVersion }),
     ...(jobAd && { jobAd }),
     ...(motivation && { motivation }),
     ...(letters && { letters }),
+    ...(profileNotes && { profileNotes }),
   }
 }
 

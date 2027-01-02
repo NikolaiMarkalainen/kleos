@@ -197,6 +197,59 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn writes_a_profile() {
+        let llm = FakeProvider(json!({ "profile": "Engineer on Kafka.", "reason": "Why." }));
+        let state = AppState::new(Some(Arc::new(llm)), 5);
+        let body = json!({ "content": content(), "jobDescription": "Kafka",
+                           "instructions": "Short", "bringOut": ["Acme"] });
+
+        let (status, json) = post(state, "/api/cv/profile?lang=en", &body.to_string()).await;
+
+        assert_eq!(status, StatusCode::OK, "{json}");
+        assert_eq!(json["text"], "Engineer on Kafka.");
+        assert_eq!(json["toCheck"], json!(["Kafka"]));
+    }
+
+    #[tokio::test]
+    async fn rewrites_one_entry() {
+        let llm = FakeProvider(json!({ "highlights": ["Built billing on AWS."], "reason": "Why." }));
+        let state = AppState::new(Some(Arc::new(llm)), 5);
+        let body = json!({ "entry": { "title": "Engineer", "highlights": ["worked on billing"] },
+                           "instructions": "Shorter" });
+
+        let (status, json) = post(state, "/api/cv/entry?lang=en", &body.to_string()).await;
+
+        assert_eq!(status, StatusCode::OK, "{json}");
+        assert_eq!(json["highlights"], json!(["Built billing on AWS."]));
+        assert_eq!(json["toCheck"], json!(["AWS"]));
+    }
+
+    #[tokio::test]
+    async fn writes_projects_from_github() {
+        let llm = FakeProvider(json!({ "projects": [{ "id": "jane/chess", "name": "Chess",
+            "technologies": ["TypeScript"], "highlights": ["Built a chess game."] }] }));
+        let mut state = AppState::new(Some(Arc::new(llm)), 5);
+        state.github = crate::github::tests::fake_github().await;
+
+        let (status, json) =
+            post(state.clone(), "/api/github/repos", r#"{"user":" jane "}"#).await;
+        assert_eq!(status, StatusCode::OK, "{json}");
+        assert_eq!(json["repos"][0]["id"], "jane/chess");
+
+        let path = "/api/cv/projects?lang=fi";
+        let (status, json) = post(state.clone(), path, r#"{"repos":["jane/chess"]}"#).await;
+        assert_eq!(status, StatusCode::OK, "{json}");
+        assert_eq!(json["projects"][0]["name"], "Chess");
+        assert_eq!(json["projects"][0]["toCheck"], json!([]));
+
+        let (status, json) = post(state.clone(), path, r#"{"repos":["jane/gone"]}"#).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(json["error"]["code"], "github_not_found");
+        let (status, _) = post(state, path, r#"{"repos":[]}"#).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
     async fn suggests_skills_in_demand() {
         let llm = FakeProvider(json!({ "ideas": [{
             "skill": "Kubernetes", "fit": "learn", "reason": "Asked for.",

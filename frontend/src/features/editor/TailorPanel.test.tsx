@@ -23,7 +23,7 @@ async function organized() {
   const user = userEvent.setup()
   render(<EditorScreen reportId="r1" fileName="resume.pdf" report={report} onBack={vi.fn()} />)
   const tailor = screen.getByRole('region', { name: 'Tailor to a job' })
-  expect(within(tailor).getByText(/First sort your resume into fields/)).toBeInTheDocument()
+  expect(within(tailor).getByText(/We first sort your resume/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /Organize into fields/ }))
   await screen.findByText(/Organized into fields/)
   return { user, tailor }
@@ -44,7 +44,7 @@ describe('TailorPanel', () => {
     const { user, tailor } = await organized()
 
     await user.type(within(tailor).getByRole('textbox', { name: 'Job ad (optional)' }), 'We need Kubernetes')
-    await user.click(within(tailor).getByRole('button', { name: /Check match and suggest rewrites/ }))
+    await user.click(within(tailor).getByRole('button', { name: /Tailor my resume/ }))
 
     const body = JSON.parse(String((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body))
     expect(body.jobDescription).toBe('We need Kubernetes')
@@ -61,7 +61,7 @@ describe('TailorPanel', () => {
 
     // Adding the keyword yourself shows up straight away; nothing is added for you.
     expect(within(required).queryByText('Now in your resume')).not.toBeInTheDocument()
-    const skills = screen.getAllByRole('textbox', { name: 'Text' }).find((box) =>
+    const skills = screen.getAllByRole('textbox', { name: /not bold/ }).find((box) =>
       (box as HTMLTextAreaElement).value.includes('TypeScript'),
     )!
     await user.type(skills, ', Kubernetes')
@@ -82,7 +82,7 @@ describe('TailorPanel', () => {
 
     // Accept puts it in place of the old bullet.
     await user.click(within(bullet).getByRole('button', { name: /^Accept/ }))
-    const highlights = screen.getAllByRole('textbox', { name: 'Highlights' })[0]
+    const highlights = screen.getAllByRole('textbox', { name: 'Job description' })[0]
     expect(highlights).toHaveValue('Built the billing service\nCut page load time by 35%')
     expect(review).toHaveTextContent('1 of 2 reviewed')
 
@@ -120,7 +120,7 @@ describe('TailorPanel', () => {
     const panel = screen.getByRole('region', { name: 'Preview' })
     expect(within(panel).getByText(bullet, { selector: 'mark' })).toBeInTheDocument()
     expect(within(panel).getByText(summary, { selector: 'mark' })).toBeInTheDocument()
-    const highlights = screen.getAllByRole('textbox', { name: 'Highlights' })[0]
+    const highlights = screen.getAllByRole('textbox', { name: 'Job description' })[0]
     expect(highlights).toHaveValue('I built the billing service\nCut page load time by 35%')
 
     await user.click(screen.getByRole('radio', { name: 'Your version' }))
@@ -143,7 +143,7 @@ describe('TailorPanel', () => {
     const questions = await within(tailor).findByRole('region', { name: 'Fill in the blanks' })
     expect(questions).toHaveTextContent('How many customers used the billing service?')
     await user.click(within(questions).getAllByRole('button', { name: 'Go to the text' })[0])
-    expect(screen.getAllByRole('textbox', { name: 'Highlights' })[0]).toHaveFocus()
+    expect(screen.getAllByRole('textbox', { name: 'Job description' })[0]).toHaveFocus()
   })
 
   it('sends the answers with the next check, and keeps them', async () => {
@@ -181,7 +181,7 @@ describe('TailorPanel', () => {
     const ad = within(tailor).getByRole('textbox', { name: 'Job ad (optional)' })
 
     await user.type(ad, 'We need Kubernetes')
-    await user.click(within(tailor).getByRole('button', { name: /Check match/ }))
+    await user.click(within(tailor).getByRole('button', { name: /Tailor my resume/ }))
     await user.click(await within(tailor).findByRole('button', { name: 'Check again' }))
     expect(sent(1).keywords).toBeUndefined()
     expect(sent(2).keywords.map((k: { term: string }) => k.term)).toContain('Kubernetes')
@@ -206,8 +206,78 @@ describe('TailorPanel', () => {
     await user.paste('x'.repeat(15_001))
     expect(within(tailor).getByRole('alert')).toHaveTextContent(/too long/)
     expect(ad).toHaveAttribute('aria-invalid', 'true')
-    await user.click(within(tailor).getByRole('button', { name: /Check match/ }))
+    await user.click(within(tailor).getByRole('button', { name: /Tailor my resume/ }))
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  function renderUnsorted() {
+    render(<EditorScreen reportId="r1" fileName="resume.pdf" report={report} onBack={vi.fn()} />)
+    return { user: userEvent.setup(), tailor: screen.getByRole('region', { name: 'Tailor to a job' }) }
+  }
+
+  it('sorts the resume and tailors it in one click', async () => {
+    const fetchMock = mockApi()
+    const { user, tailor } = renderUnsorted()
+    await user.type(within(tailor).getByRole('textbox', { name: 'Job ad (optional)' }), 'We need Kubernetes')
+    await user.click(within(tailor).getByRole('button', { name: /Tailor my resume/ }))
+
+    expect(await within(tailor).findByRole('region', { name: 'Job match' })).toHaveTextContent('57 of 100')
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      expect.stringContaining('/api/cv/extract'),
+      expect.stringContaining('/api/cv/improve'),
+    ])
+    const body = JSON.parse(String((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body))
+    expect(body.jobDescription).toBe('We need Kubernetes')
+    expect(body.content.experience[0].highlights).toContain('I built the billing service')
+
+    // The rewrites are tied to the sorted entries, so they can be accepted.
+    const review = within(tailor).getByRole('region', { name: 'Suggested rewrites' })
+    const bullet = within(review).getByRole('listitem', { name: /Software Engineer, Example Corp/ })
+    await user.click(within(bullet).getByRole('button', { name: /^Accept/ }))
+    expect(screen.getAllByRole('textbox', { name: 'Job description' })[0]).toHaveValue(
+      'Built the billing service\nCut page load time by 35%',
+    )
+  })
+
+  it('stops after a failed sort, and says why once', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(Response.json({ error: { code: 'ai_not_signed_in', message: 'x' } }, { status: 503 })),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const { user, tailor } = renderUnsorted()
+    await user.click(within(tailor).getByRole('button', { name: /Suggest rewrites/ }))
+    expect(await within(tailor).findByRole('alert')).toHaveTextContent(/Run “claude” in a terminal/)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(within(tailor).getByRole('button', { name: /Suggest rewrites/ })).toBeInTheDocument()
+  })
+
+  it('can be cancelled while sorting, and then does not tailor', async () => {
+    const fetchMock = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const { user, tailor } = renderUnsorted()
+    await user.click(within(tailor).getByRole('button', { name: /Suggest rewrites/ }))
+    expect(within(tailor).getByText(/Step 1 of 2/)).toBeInTheDocument()
+    await user.click(within(tailor).getByRole('button', { name: 'Cancel' }))
+    expect(within(tailor).getByRole('button', { name: /Suggest rewrites/ })).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the PDF after a reload, then goes on by itself', async () => {
+    forgetUploadedFile()
+    mockApi()
+    const { user, tailor } = renderUnsorted()
+    expect(within(tailor).getByRole('button', { name: /Choose your PDF and continue/ })).toBeInTheDocument()
+    await user.upload(
+      screen.getByTestId('tailor-file-input'),
+      new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' }),
+    )
+    expect(await within(tailor).findByRole('region', { name: 'Suggested rewrites' })).toBeInTheDocument()
   })
 
   it('explains AI errors', async () => {

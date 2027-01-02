@@ -8,6 +8,7 @@ use cv_core::PdfParseError;
 use cv_core::llm::LlmError;
 use serde::{Deserialize, Serialize};
 
+use crate::github::GithubError;
 use crate::pdf::FILE_FIELD;
 
 /// JSON body of every error response.
@@ -52,6 +53,8 @@ pub(crate) enum ApiError {
     RateLimited,
     /// The AI request failed.
     Ai(LlmError),
+    /// The person's repositories could not be read.
+    Github(GithubError),
     Internal,
 }
 
@@ -155,6 +158,21 @@ impl IntoResponse for ApiError {
                 StatusCode::BAD_GATEWAY,
                 "ai_failed",
                 "the AI could not read this CV, try again later".to_string(),
+            ),
+            Self::Github(GithubError::BadName | GithubError::NotFound) => (
+                StatusCode::NOT_FOUND,
+                "github_not_found",
+                "GitHub has no such user or public repository".to_string(),
+            ),
+            Self::Github(GithubError::Limited) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "github_limited",
+                "GitHub allows no more requests for now, try again in an hour".to_string(),
+            ),
+            Self::Github(GithubError::Failed) => (
+                StatusCode::BAD_GATEWAY,
+                "github_failed",
+                "GitHub could not be reached".to_string(),
             ),
             Self::Internal => (
                 StatusCode::INTERNAL_SERVER_ERROR,

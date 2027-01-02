@@ -5,7 +5,7 @@ import { SecondaryButton } from '../../components/SecondaryButton'
 import { cn } from '../../utils/cn'
 import { diffSide, wordDiff, type DiffPart } from '../../utils/wordDiff'
 import type { ResumeDraft } from './draft'
-import { fieldClasses } from './fields'
+import { fieldClasses, REVIEW_HEADING_ID } from './fields'
 import { canApply, type EditorAction, type ReviewItem, type TailorReview } from './review'
 
 type ProposalReviewProps = {
@@ -21,9 +21,9 @@ export function ProposalReview({ review, draft, dispatch }: ProposalReviewProps)
   const done = review.items.filter((i) => i.status !== 'open').length
 
   return (
-    <section aria-labelledby="editor-review-heading" className="mt-5 border-t border-ink-700 pt-4">
+    <section aria-labelledby={REVIEW_HEADING_ID} className="mt-5 border-t border-ink-700 pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="editor-review-heading" className="font-semibold">
+        <h3 id={REVIEW_HEADING_ID} tabIndex={-1} className="font-semibold focus:outline-none">
           {t('tailor.review.heading')}
         </h3>
         {total > 0 && (

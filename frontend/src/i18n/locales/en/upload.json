@@ -26,6 +26,14 @@
     "edit": "Edit your resume",
     "scope": "This check looks at your resume's sections. More checks are on the way."
   },
+  "tailor": {
+    "heading": "Applying for a job?",
+    "intro": "Paste the job ad and get your match score and suggested rewrites. Nothing changes until you accept it.",
+    "jobAdLabel": "Job ad",
+    "jobAdHint": "Paste the whole ad.",
+    "button": "Tailor my resume",
+    "empty": "Paste the job ad first."
+  },
   "severity": {
     "critical": "Critical",
     "warning": "Warning",

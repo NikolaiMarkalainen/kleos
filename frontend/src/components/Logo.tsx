@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-/** The Kleos wordmark: a signal dot and the product name in mono. Text only, no link. */
+/** The Kleos wordmark: a signal dot and the product name in mono. Text only: see HomeLink for the link. */
 export function Logo() {
   const { t } = useTranslation()
   return (

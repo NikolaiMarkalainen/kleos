@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use cv_core::llm::LlmProvider;
 
+use crate::github::Github;
 use crate::rate_limit::RateLimiter;
 
 /// Default number of AI requests allowed per IP address per hour.
@@ -16,6 +17,7 @@ pub struct AppState {
     /// endpoints then answer `503 ai_unavailable`.
     pub(crate) llm: Option<Arc<dyn LlmProvider>>,
     pub(crate) ai_limiter: Arc<RateLimiter>,
+    pub(crate) github: Github,
 }
 
 impl AppState {
@@ -25,6 +27,7 @@ impl AppState {
         Self {
             llm,
             ai_limiter: Arc::new(RateLimiter::per_hour(ai_requests_per_hour)),
+            github: Github::default(),
         }
     }
 

@@ -25,10 +25,13 @@
 //! the PDF, with its page and position.
 
 mod content;
+mod entry;
 mod extract;
 mod improve;
 mod job_match;
 mod letter;
+mod profile;
+mod projects;
 mod ruleset;
 mod translate;
 mod trends;
@@ -37,6 +40,7 @@ pub use content::{
     Certification, ContactDetails, ContentFinding, CvContent, EducationEntry, ExperienceEntry,
     LanguageSkill, OtherSection, Project, RemovedValue, SkillGroup,
 };
+pub use entry::{EntryRequest, EntryRewrite, EntryText, rewrite_entry};
 pub use extract::{ExtractError, Extraction, MAX_CV_CHARS, extract_content};
 pub use improve::{
     Answer, ImproveError, ImproveOptions, Improvement, Proposal, ProposalQuestion, RejectReason,
@@ -44,6 +48,10 @@ pub use improve::{
 };
 pub use job_match::{JobKeyword, JobMatch, Keyword, KeywordImportance, KeywordKind, MAX_JOB_CHARS};
 pub use letter::{CoverLetters, Letter, LetterRequest, write_letters};
+pub use profile::{Profile, ProfileRequest, write_profile};
+pub use projects::{
+    MAX_REPOS, ProjectDescription, ProjectDescriptions, RepoFile, RepoSource, describe_projects,
+};
 pub use translate::{TextItem, TranslatedItem, Translation, translate_texts};
 pub use trends::{IdeaFit, SkillIdea, Trends, TrendsError, suggest_skills};
 

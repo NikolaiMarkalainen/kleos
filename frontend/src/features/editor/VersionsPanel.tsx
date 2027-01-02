@@ -44,19 +44,24 @@ export function VersionsPanel({ draft, dispatch }: VersionsPanelProps) {
   }
 
   return (
-    <div>
-      <LanguagePicker
-        language={draft.language}
-        hasVersions={hasOther}
-        disabled={state.status === 'working'}
-        onChange={(next) =>
-          dispatch(
-            hasOther
-              ? { type: 'switchVersion' }
-              : { type: 'language', language: next, names: headingNames(next) },
-          )
-        }
-      />
+    <section
+      aria-labelledby="editor-versions-heading"
+      className="flex flex-col rounded-md border border-ink-700 bg-ink-900 p-4"
+    >
+      <h2 id="editor-versions-heading" className="text-lg font-semibold">
+        {hasOther ? t('versions.both') : t('versions.heading', { language })}
+      </h2>
+      {hasOther && (
+        <div className="mt-2">
+          <LanguagePicker
+            language={draft.language}
+            legend={t('versions.pick')}
+            disabled={state.status === 'working'}
+            onChange={() => dispatch({ type: 'switchVersion' })}
+          />
+          <p className="mt-2 text-xs text-ink-400">{t('language.versionsHint')}</p>
+        </div>
+      )}
 
       {draft.translation ? (
         <p className="mt-3 text-sm text-ink-200">{t('versions.translated')}</p>
@@ -108,6 +113,22 @@ export function VersionsPanel({ draft, dispatch }: VersionsPanelProps) {
           </ul>
         </details>
       )}
-    </div>
+
+      {/* Only which language the text is in: this translates nothing. */}
+      {!hasOther && (
+        <details className="mt-auto pt-3 text-sm">
+          <summary className="min-h-11 cursor-pointer py-2 text-ink-200">
+            {t('versions.detected', { language: t(`versions.languages.${draft.language}`) })}
+          </summary>
+          <LanguagePicker
+            language={draft.language}
+            disabled={state.status === 'working'}
+            onChange={(next) =>
+              dispatch({ type: 'language', language: next, names: headingNames(next) })
+            }
+          />
+        </details>
+      )}
+    </section>
   )
 }

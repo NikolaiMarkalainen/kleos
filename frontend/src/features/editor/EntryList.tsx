@@ -1,12 +1,11 @@
-import { useId, type Dispatch } from 'react'
+import { useEffect, useId, useRef, type Dispatch, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SecondaryButton } from '../../components/SecondaryButton'
 import type { SectionKind } from '../../types/cv'
 import { cn } from '../../utils/cn'
 import type { DraftAction, DraftEntry, EntryField } from './draft'
-import { entryFieldId, fieldClasses } from './fields'
-
-const labelClasses = 'block font-mono text-xs tracking-widest text-ink-400 uppercase'
+import { entryFieldId, fieldClasses, labelClasses } from './fields'
+import { useGoTo } from './places'
 
 type FieldNames = 'experience' | 'education' | 'projects' | 'certifications' | 'default'
 
@@ -23,22 +22,61 @@ type EntryListProps = {
   sectionId: string
   kind: SectionKind
   entries: DraftEntry[]
+  /** The entry whose fields are shown; the list of entries when there is none. */
+  openId?: string
   dispatch: Dispatch<DraftAction>
+  /** A tool for one entry, shown under its fields. */
+  entryTool?: (entry: DraftEntry) => ReactNode
 }
 
-/** A section's entries as fields: title, organization, location, dates and highlights. */
-export function EntryList({ sectionId, kind, entries, dispatch }: EntryListProps) {
+/**
+ * A section's entries: a list to choose from, then the chosen one's fields, dates first. The
+ * others stay on the page out of sight, so an AI request in one goes on meanwhile.
+ */
+export function EntryList({ sectionId, kind, entries, openId, dispatch, entryTool }: EntryListProps) {
   const { t } = useTranslation('editor')
+  const goTo = useGoTo()
+  const names = fieldNamesFor(kind)
+
+  /** Set when an entry was just added here, to go to its first field. */
+  const added = useRef(false)
+  useEffect(() => {
+    const last = entries.at(-1)
+    if (!added.current || !last) return
+    added.current = false
+    goTo(entryFieldId(last.id, 'start'))
+  }, [entries, goTo])
 
   return (
     <div className="mt-4">
-      <ol className="space-y-3">
+      <ul className={cn('mb-3 space-y-2', openId && 'hidden')}>
+        {entries.map((entry) => (
+          <li key={entry.id}>
+            <button
+              type="button"
+              onClick={() => goTo(entryFieldId(entry.id, 'start'))}
+              className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-left text-sm transition-colors hover:border-ink-400 focus-visible:outline-2 focus-visible:outline-signal motion-reduce:transition-none"
+            >
+              <span className="min-w-0 font-medium break-words text-ink-50">
+                <span className="sr-only">{t('entries.open')}</span>{' '}
+                {entry.title.trim() || t('entries.untitled')}
+              </span>
+              <span className="text-xs text-ink-400">
+                {[entry.start.trim(), entry.end.trim()].filter(Boolean).join(' – ')}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ol>
         {entries.map((entry, index) => (
           <EntryFields
             key={entry.id}
+            hidden={entry.id !== openId}
+            tool={entryTool?.(entry)}
             entry={entry}
             number={index + 1}
-            names={fieldNamesFor(kind)}
+            names={names}
             isFirst={index === 0}
             isLast={index === entries.length - 1}
             onChange={(field, value) =>
@@ -49,15 +87,23 @@ export function EntryList({ sectionId, kind, entries, dispatch }: EntryListProps
           />
         ))}
       </ol>
-      <SecondaryButton className="mt-3" onClick={() => dispatch({ type: 'addEntry', sectionId })}>
+      <SecondaryButton
+        className={cn(openId && 'hidden')}
+        onClick={() => {
+          added.current = true
+          dispatch({ type: 'addEntry', sectionId })
+        }}
+      >
         <span aria-hidden="true">+</span>
-        {t('entries.add')}
+        {t(`entries.add.${names}`)}
       </SecondaryButton>
     </div>
   )
 }
 
 type EntryFieldsProps = {
+  hidden: boolean
+  tool?: ReactNode
   entry: DraftEntry
   number: number
   names: FieldNames
@@ -69,6 +115,8 @@ type EntryFieldsProps = {
 }
 
 function EntryFields({
+  hidden,
+  tool,
   entry,
   number,
   names,
@@ -105,25 +153,25 @@ function EntryFields({
   const bulletsId = entryFieldId(entry.id, 'bullets')
 
   return (
-    <li className="rounded-md border border-ink-700 bg-ink-950 p-3">
+    <li className={cn(hidden && 'hidden')}>
       <fieldset aria-labelledby={legendId}>
-        <p id={legendId} className="text-sm font-medium text-ink-50">
+        <p id={legendId} className="sr-only">
           {t('entries.entryLabel', { number, title: entry.title || t('entries.untitled') })}
         </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {input('title', t(`entries.fields.${names}.title`))}
-          {input('organization', t(`entries.fields.${names}.organization`))}
-          {input('location', t('entries.location'))}
-          <div className="grid grid-cols-2 gap-3">
-            {input('start', t('entries.start'), datesHintId)}
-            {input('end', t('entries.end'), datesHintId)}
-          </div>
+        <div className="grid grid-cols-2 gap-3">
+          {input('start', t('entries.start'), datesHintId)}
+          {input('end', t('entries.end'), datesHintId)}
         </div>
         <p id={datesHintId} className="mt-1 text-xs text-ink-400">
           {t('entries.datesHint')}
         </p>
+        <div className="mt-3">{input('title', t(`entries.fields.${names}.title`))}</div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {input('organization', t(`entries.fields.${names}.organization`))}
+          {input('location', t('entries.location'))}
+        </div>
         <label htmlFor={bulletsId} className={cn(labelClasses, 'mt-3')}>
-          {t('entries.bullets')}
+          {t(`entries.bullets.${names}`)}
         </label>
         <textarea
           id={bulletsId}
@@ -139,7 +187,8 @@ function EntryFields({
         <p id={bulletsHintId} className="mt-1 text-xs text-ink-400">
           {t('entries.bulletsHint')}
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        {tool}
+        <div className="mt-4 flex flex-wrap gap-2">
           <SecondaryButton
             aria-label={t('entries.moveUp', { number })}
             disabled={isFirst}

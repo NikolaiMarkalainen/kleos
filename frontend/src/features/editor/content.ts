@@ -29,7 +29,7 @@ function entriesOf(sections: DraftSection[], kind: DraftSection['kind']) {
 /** A line of skills, with its label if it has one: "Cloud: AWS (EC2, S3), Docker". */
 export function skillLine(line: string): { label: string | null; skills: string[] } {
   const plain = line.trim().replace(/^[•\-–—*▪●◦·]\s+/, '')
-  const label = /^([^:,()]{1,40}):\s+(?=\S)/.exec(plain)
+  const label = /^([^:,()]{1,40}):(?:\s+|$)/.exec(plain)
   return {
     label: label ? label[1].trim() : null,
     // A comma inside brackets belongs to the skill.

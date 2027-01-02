@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::content::{CvContent, SourceText};
 use super::extract::MAX_CV_CHARS;
 use super::improve::{
-    Answer, ImproveError, MAX_ANSWER_CHARS, all_texts, new_fact_terms, prompt_items, prompt_text,
+    Answer, ImproveError, MAX_ANSWER_CHARS, all_texts, new_fact_terms, prompt_text, prompt_whole,
 };
 use super::job_match::MAX_JOB_CHARS;
 use crate::llm::{Effort, JsonRequest, LlmError, LlmProvider, TokenUsage};
@@ -97,7 +97,7 @@ pub struct CoverLetters {
 }
 
 /// Words that English writes with a capital and Finnish does not.
-const ENGLISH_CAPITALS: &[&str] = &[
+pub(super) const ENGLISH_CAPITALS: &[&str] = &[
     "Finnish",
     "English",
     "Swedish",
@@ -148,7 +148,7 @@ pub async fn write_letters(
     if own_words > MAX_ANSWER_CHARS {
         return Err(ImproveError::AnswersTooLong);
     }
-    let items = prompt_items(request.content);
+    let items = prompt_whole(request.content);
     if items.chars().count() > MAX_CV_CHARS {
         return Err(ImproveError::TooLong);
     }
@@ -273,6 +273,10 @@ mod tests {
         let content = CvContent {
             name: Some("Jane Example".into()),
             skills: vec!["Rust".into()],
+            other_sections: vec![crate::cv::OtherSection {
+                heading: Some("Work".into()),
+                items: vec!["Engineer at Acme".into()],
+            }],
             ..CvContent::default()
         };
         let request = LetterRequest {
@@ -292,6 +296,7 @@ mod tests {
         assert_eq!(letters.en.to_check, ["Kafka", "9"]);
         let seen = provider.seen.lock().expect("lock");
         let user = &seen.as_ref().expect("sent").user;
+        assert!(user.contains("Work:\nEngineer at Acme"));
         assert!(user.contains("<motivation>\nI use your product\n</motivation>"));
         assert!(user.contains("<job>\nHaemme kehittäjää\n</job>"));
     }

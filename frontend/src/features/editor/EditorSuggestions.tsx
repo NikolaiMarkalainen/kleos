@@ -17,7 +17,8 @@ import {
   type ResumeDraft,
   type StandardKind,
 } from './draft'
-import { entryFieldId, HEADER_FIELD_ID, headingFieldId, jumpTo, textFieldId } from './fields'
+import { entryFieldId, HEADER_FIELD_ID, headingFieldId, textFieldId } from './fields'
+import { useGoTo } from './places'
 
 type EditorSuggestionsProps = {
   suggestions: readonly SectionSuggestion[]
@@ -26,7 +27,6 @@ type EditorSuggestionsProps = {
   onAdd: (kind: StandardKind) => void
 }
 
-/** Brings a field into view and focuses it; selects `text` in it when given. */
 /**
  * The report's findings next to the editor, with a shortcut to act on each.
  * Each turns into "Fixed" once the draft deals with it, or once the user marks it done
@@ -34,6 +34,7 @@ type EditorSuggestionsProps = {
  */
 export function EditorSuggestions({ suggestions, draft, dispatch, onAdd }: EditorSuggestionsProps) {
   const { t } = useTranslation('editor')
+  const goTo = useGoTo()
   const { t: tUpload } = useTranslation('upload')
   const entryFindings = draft.entryFindings ?? []
   const total = suggestions.length + entryFindings.length
@@ -55,7 +56,7 @@ export function EditorSuggestions({ suggestions, draft, dispatch, onAdd }: Edito
       }
       case 'add_contact_field':
         return resolved ? null : (
-          <SecondaryButton onClick={() => jumpTo(HEADER_FIELD_ID)}>
+          <SecondaryButton onClick={() => goTo(HEADER_FIELD_ID)}>
             {t('suggestions.goToContact')}
           </SecondaryButton>
         )
@@ -64,7 +65,7 @@ export function EditorSuggestions({ suggestions, draft, dispatch, onAdd }: Edito
           (s) => s.source?.heading === suggestion.heading && !s.namedByKind,
         )
         return target ? (
-          <SecondaryButton onClick={() => jumpTo(headingFieldId(target.id))}>
+          <SecondaryButton onClick={() => goTo(headingFieldId(target.id))}>
             {t('suggestions.goTo', { heading: suggestion.heading })}
           </SecondaryButton>
         ) : null
@@ -74,7 +75,7 @@ export function EditorSuggestions({ suggestions, draft, dispatch, onAdd }: Edito
         const id = lineFieldId(draft, text)
         if (!id) return null
         return (
-          <SecondaryButton onClick={() => jumpTo(id, text)}>{t('suggestions.goToLine')}</SecondaryButton>
+          <SecondaryButton onClick={() => goTo(id, text)}>{t('suggestions.goToLine')}</SecondaryButton>
         )
       }
     }
@@ -157,8 +158,8 @@ export function EditorSuggestions({ suggestions, draft, dispatch, onAdd }: Edito
                   <SecondaryButton
                     onClick={() =>
                       finding.bullet
-                        ? jumpTo(entryFieldId(entry.id, 'bullets'), finding.bullet)
-                        : jumpTo(entryFieldId(entry.id, 'title'))
+                        ? goTo(entryFieldId(entry.id, 'bullets'), finding.bullet)
+                        : goTo(entryFieldId(entry.id, 'title'))
                     }
                   >
                     {t('suggestions.goToEntry')}

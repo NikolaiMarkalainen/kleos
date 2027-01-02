@@ -9,7 +9,8 @@ import { textareaRows } from '../../utils/textareaRows'
 import { AiStatus } from './AiStatus'
 import { contentFromDraft } from './content'
 import type { ResumeDraft } from './draft'
-import { fieldClasses } from './fields'
+import { fieldClasses, LETTER_HEADING_ID } from './fields'
+import { JobAdField } from './JobAdField'
 import type { ResumeLanguage } from './language'
 import { LanguagePicker } from './LanguagePicker'
 import { answersToSend, type EditorAction } from './review'
@@ -29,7 +30,6 @@ export function LetterPanel({ draft, dispatch, onPrint }: LetterPanelProps) {
   const id = useId()
   const [language, setLanguage] = useState<ResumeLanguage>(draft.language)
   const [copied, setCopied] = useState<'done' | 'failed' | null>(null)
-  if (!draft.sections.some((s) => s.entries)) return null
 
   const jobAd = draft.jobAd?.trim() ?? ''
   const motivation = draft.motivation ?? ''
@@ -73,44 +73,46 @@ export function LetterPanel({ draft, dispatch, onPrint }: LetterPanelProps) {
 
   return (
     <section
-      aria-labelledby="editor-letter-heading"
+      aria-labelledby={LETTER_HEADING_ID}
       className="rounded-md border border-ink-700 bg-ink-900 p-4"
     >
-      <h2 id="editor-letter-heading" className="text-lg font-semibold">
+      <h2 id={LETTER_HEADING_ID} tabIndex={-1} className="text-lg font-semibold focus:outline-none">
         {t('letter.heading')}
       </h2>
       <p className="mt-1 text-sm text-ink-200">{t('letter.intro')}</p>
 
-      {!jobAd ? (
-        <p className="mt-3 text-sm text-ink-200">{t('letter.needAd')}</p>
-      ) : (
-        <>
-          <label htmlFor={`${id}-why`} className={cn(labelClasses, 'mt-4')}>
-            {t('letter.motivationLabel')}
-          </label>
-          <textarea
-            id={`${id}-why`}
-            value={motivation}
-            rows={3}
-            maxLength={1500}
-            aria-describedby={`${id}-why-hint`}
-            onChange={(event) => dispatch({ type: 'motivation', text: event.target.value })}
-            className={cn(fieldClasses, 'mt-2 resize-y leading-relaxed')}
-          />
-          <p id={`${id}-why-hint`} className="mt-1 text-xs text-ink-400">
-            {t('letter.motivationHint')}
-          </p>
-          <AiStatus state={state} working={t('letter.working')} onCancel={cancel}>
-            {letters ? (
-              <SecondaryButton onClick={write}>{t('letter.again')}</SecondaryButton>
-            ) : (
-              <PrimaryButton size="sm" withArrow onClick={write}>
-                {t('letter.button')}
-              </PrimaryButton>
-            )}
-          </AiStatus>
-        </>
-      )}
+      {/* The same job ad as in the tailor panel: pasting it in one place is enough. */}
+      <JobAdField
+        label={t('letter.jobAd')}
+        hint={t('letter.jobAdHint')}
+        value={draft.jobAd ?? ''}
+        onChange={(text) => dispatch({ type: 'jobAd', text })}
+      />
+      <label htmlFor={`${id}-why`} className={cn(labelClasses, 'mt-4')}>
+        {t('letter.motivationLabel')}
+      </label>
+      <textarea
+        id={`${id}-why`}
+        value={motivation}
+        rows={3}
+        maxLength={1500}
+        aria-describedby={`${id}-why-hint`}
+        onChange={(event) => dispatch({ type: 'motivation', text: event.target.value })}
+        className={cn(fieldClasses, 'mt-2 resize-y leading-relaxed')}
+      />
+      <p id={`${id}-why-hint`} className="mt-1 text-xs text-ink-400">
+        {t('letter.motivationHint')}
+      </p>
+      <AiStatus state={state} working={t('letter.working')} onCancel={cancel}>
+        {letters ? (
+          <SecondaryButton disabled={!jobAd} onClick={write}>{t('letter.again')}</SecondaryButton>
+        ) : (
+          <PrimaryButton size="sm" withArrow disabled={!jobAd} onClick={write}>
+            {t('letter.button')}
+          </PrimaryButton>
+        )}
+      </AiStatus>
+      {!jobAd && <p className="mt-2 text-sm text-ink-200">{t('letter.needAd')}</p>}
 
       {letters && letter && (
         <div className="mt-5 space-y-4 border-t border-ink-700 pt-4">

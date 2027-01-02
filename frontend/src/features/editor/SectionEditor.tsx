@@ -1,4 +1,4 @@
-import { useId, type Dispatch } from 'react'
+import { useId, type Dispatch, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SecondaryButton } from '../../components/SecondaryButton'
 import { severityStyle } from '../../components/severity'
@@ -6,23 +6,48 @@ import { cn } from '../../utils/cn'
 import { textareaRows } from '../../utils/textareaRows'
 import { EntryList } from './EntryList'
 import { fieldClasses, headingFieldId, textFieldId } from './fields'
+import { GithubProjects } from './GithubProjects'
 import { headingName, headingOptionLabel, type ResumeLanguage } from './language'
-import { standardKinds, type DraftAction, type DraftSection, type StandardKind } from './draft'
+import { SkillsEditor } from './SkillsEditor'
+import { splitEntries } from './splitEntries'
+import { entryKinds, standardKinds, type DraftAction, type DraftEntry, type DraftSection, type StandardKind } from './draft'
 
 const SOURCE = 'source'
 
 type SectionEditorProps = {
   section: DraftSection
+  /** Not open now: on the page out of sight, so that its AI requests go on. */
+  hidden: boolean
+  /** The entry that is open, if any: then only its fields are shown. */
+  openEntryId?: string
   /** The resume's language: the standard headings to offer. */
   language: ResumeLanguage
+  /** The GitHub profile in the contact details, or empty. */
+  githubProfile: string
   isFirst: boolean
   isLast: boolean
   dispatch: Dispatch<DraftAction>
   onRemove: () => void
+  /** A tool for this section, shown under its text. */
+  children?: ReactNode
+  /** A tool for one entry, shown under its fields. */
+  entryTool?: (entry: DraftEntry) => ReactNode
 }
 
 /** Edits one section: its heading (a standard one or the PDF's), its text and its place. */
-export function SectionEditor({ section, language, isFirst, isLast, dispatch, onRemove }: SectionEditorProps) {
+export function SectionEditor({
+  section,
+  hidden,
+  openEntryId,
+  language,
+  githubProfile,
+  isFirst,
+  isLast,
+  dispatch,
+  onRemove,
+  children,
+  entryTool,
+}: SectionEditorProps) {
   const { t } = useTranslation('editor')
   const textId = textFieldId(section.id)
   const warningId = useId()
@@ -33,12 +58,8 @@ export function SectionEditor({ section, language, isFirst, isLast, dispatch, on
   const value = source && !section.namedByKind ? SOURCE : section.kind
 
   return (
-    <li
-      className={cn(
-        'rounded-md border border-l-2 border-ink-700 bg-ink-900 p-4',
-        section.standardHeading ? 'border-l-ink-700' : severityStyle.warning.edge,
-      )}
-    >
+    <div className={cn(hidden && 'hidden')}>
+      <div className={cn(openEntryId && 'hidden')}>
       <label htmlFor={headingId} className="block font-mono text-xs tracking-widest text-ink-400 uppercase">
         {t('sections.headingLabel')}
       </label>
@@ -75,16 +96,37 @@ export function SectionEditor({ section, language, isFirst, isLast, dispatch, on
           {t('sections.unrecognized')}
         </p>
       )}
+      </div>
 
       {section.entries ? (
         <EntryList
           sectionId={section.id}
           kind={section.kind}
           entries={section.entries}
+          openId={openEntryId}
           dispatch={dispatch}
+          entryTool={entryTool}
+        />
+      ) : section.kind === 'skills' ? (
+        <SkillsEditor
+          sectionId={section.id}
+          body={section.body}
+          onChange={(text) => dispatch({ type: 'body', id: section.id, text })}
         />
       ) : (
         <>
+          {entryKinds.has(section.kind) && (
+            <div className="mt-4">
+              <SecondaryButton
+                onClick={() =>
+                  dispatch({ type: 'useEntries', id: section.id, entries: splitEntries(section.body) })
+                }
+              >
+                {t('entries.split')}
+              </SecondaryButton>
+              <p className="mt-1 text-xs text-ink-400">{t('entries.splitHint')}</p>
+            </div>
+          )}
           <label
             htmlFor={textId}
             className="mt-4 block font-mono text-xs tracking-widest text-ink-400 uppercase"
@@ -105,7 +147,19 @@ export function SectionEditor({ section, language, isFirst, isLast, dispatch, on
         </>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className={cn(openEntryId && 'hidden')}>
+      {children}
+
+      {section.kind === 'projects' && (
+        <GithubProjects
+          section={section}
+          language={language}
+          profile={githubProfile}
+          dispatch={dispatch}
+        />
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
         <SecondaryButton
           aria-label={t('sections.moveUp', { heading: section.heading })}
           disabled={isFirst}
@@ -130,6 +184,7 @@ export function SectionEditor({ section, language, isFirst, isLast, dispatch, on
           {t('sections.removeShort')}
         </SecondaryButton>
       </div>
-    </li>
+      </div>
+    </div>
   )
 }

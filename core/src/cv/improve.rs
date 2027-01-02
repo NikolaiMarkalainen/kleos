@@ -716,6 +716,20 @@ pub(super) fn prompt_text(
     out
 }
 
+/// Like [`prompt_items`], with the sections that have no fields of their own:
+/// a CV that is not sorted into fields has its jobs there.
+pub(super) fn prompt_whole(content: &CvContent) -> String {
+    let mut items = prompt_items(content);
+    for section in &content.other_sections {
+        items.push_str(&format!(
+            "\n{}:\n{}",
+            section.heading.as_deref().unwrap_or("other"),
+            section.items.join("\n")
+        ));
+    }
+    items
+}
+
 /// The CV as numbered items for the model.
 pub(super) fn prompt_items(content: &CvContent) -> String {
     let none = "(none)";

@@ -1,5 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { render, screen, within } from '@testing-library/react'
 import { emptyChecklist, suggest } from './test/cvFixtures'
+import { extraction } from './test/extractFixtures'
+import { improvement } from './test/improveFixtures'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import type { CvSections } from './types/cv'
@@ -60,6 +63,62 @@ describe('App: the editor is its own page', () => {
     expect(screen.getByRole('textbox', { name: 'Name and contact details' })).toHaveValue(
       'Jane Example\njane@example.com',
     )
+  })
+
+  it('goes to the top of the home page from the logo, keeping the edits', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.upload(screen.getByTestId('resume-file-input'), pdf('resume.pdf'))
+    await user.click(await screen.findByRole('button', { name: 'Edit your resume' }))
+    await user.type(screen.getByRole('textbox', { name: 'Name and contact details' }), ' edited')
+    vi.mocked(window.scrollTo).mockClear()
+
+    await user.click(screen.getByRole('link', { name: 'Kleos' }))
+    expect(window.location.pathname).toBe('/')
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' })
+    expect(screen.getByRole('button', { name: 'Edit your resume' })).not.toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Edit your resume' }))
+    expect(screen.getByRole('textbox', { name: 'Name and contact details' })).toHaveValue(
+      'Jane Example edited',
+    )
+  })
+
+  it('tailors straight from the report, starting only once', async () => {
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) =>
+      Promise.resolve(
+        Response.json(
+          url.includes('/extract') ? extraction() : url.includes('/improve') ? improvement() : report,
+        ),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const calls = (path: string) => fetchMock.mock.calls.filter(([url]) => url.includes(path))
+    const user = userEvent.setup()
+    render(<App />, { wrapper: StrictMode })
+    await user.upload(screen.getByTestId('resume-file-input'), pdf('resume.pdf'))
+
+    // Nothing to tailor to yet: say so, and stay.
+    await user.click(await screen.findByRole('button', { name: 'Tailor my resume' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Paste the job ad first.')
+    const jobAd = screen.getByRole('textbox', { name: 'Job ad' })
+    expect(jobAd).toHaveFocus()
+
+    await user.type(jobAd, 'We need Kubernetes')
+    await user.click(screen.getByRole('button', { name: 'Tailor my resume' }))
+    expect(window.location.pathname).toBe('/edit')
+    expect(await screen.findByRole('region', { name: 'Job match' })).toHaveTextContent('57 of 100')
+    const tailor = screen.getByRole('region', { name: 'Tailor to a job' })
+    expect(within(tailor).getByRole('textbox', { name: 'Job ad (optional)' })).toHaveValue('We need Kubernetes')
+    expect(calls('/extract')).toHaveLength(1)
+    expect(calls('/improve')).toHaveLength(1)
+    expect(JSON.parse(String(calls('/improve')[0][1]?.body)).jobDescription).toBe('We need Kubernetes')
+
+    // Coming back to the editor the normal way doesn't spend another AI request.
+    await user.click(screen.getByRole('button', { name: /Back to your report/ }))
+    await user.click(screen.getByRole('button', { name: 'Edit your resume' }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(calls('/improve')).toHaveLength(1)
   })
 
   it('starts a fresh draft after a new upload', async () => {

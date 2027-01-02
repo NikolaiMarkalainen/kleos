@@ -7,7 +7,7 @@ import { severityStyle } from '../../components/severity'
 import { useCancellableRequest } from '../../hooks/useCancellableRequest'
 import type { SkillIdea } from '../../types/trends'
 import { contentFromDraft, draftText, hasTerm } from './content'
-import type { ResumeDraft } from './draft'
+import { isSorted, type ResumeDraft } from './draft'
 import { headingName } from './language'
 import type { EditorAction } from './review'
 
@@ -33,7 +33,7 @@ type TrendsPanelProps = {
 export function TrendsPanel({ draft, dispatch }: TrendsPanelProps) {
   const { t } = useTranslation('editor')
   const { state, run, cancel } = useCancellableRequest()
-  if (!draft.sections.some((s) => s.entries)) return null
+  if (!isSorted(draft)) return null
 
   const ideas = draft.trends
   const resumeText = draftText(draft)

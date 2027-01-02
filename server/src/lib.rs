@@ -13,14 +13,22 @@
 //! - `POST /api/cv/trends`: see [`trends`] (AI; limited per IP address).
 //! - `POST /api/cv/translate`: see [`translate`] (AI; limited per IP address).
 //! - `POST /api/cv/cover-letter`: see [`letter`] (AI; limited per IP address).
+//! - `POST /api/cv/entry`: see [`entry`] (AI; limited per IP address).
+//! - `POST /api/cv/profile`: see [`profile`] (AI; limited per IP address).
+//! - `POST /api/github/repos`: see [`projects`].
+//! - `POST /api/cv/projects`: see [`projects`] (AI; limited per IP address).
 
 pub mod cors;
 pub mod cv;
 pub mod error;
 pub mod extract;
+pub mod github;
 pub mod improve;
 pub mod letter;
 pub mod pdf;
+pub mod entry;
+pub mod profile;
+pub mod projects;
 pub mod rate_limit;
 pub mod state;
 pub mod tailor;
@@ -69,6 +77,9 @@ pub fn router_with<S: AsRef<str>>(
         .route("/api/cv/trends", post(trends::trends))
         .route("/api/cv/translate", post(translate::translate))
         .route("/api/cv/cover-letter", post(letter::cover_letter))
+        .route("/api/cv/profile", post(profile::profile))
+        .route("/api/cv/entry", post(entry::entry))
+        .route("/api/cv/projects", post(projects::projects))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             rate_limit::limit,
@@ -76,6 +87,7 @@ pub fn router_with<S: AsRef<str>>(
     Ok(Router::new()
         .route("/api/pdf/parse", post(pdf::parse_upload))
         .route("/api/cv/sections", post(cv::sections_upload))
+        .route("/api/github/repos", post(projects::repos))
         .merge(ai)
         .with_state(state)
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES))

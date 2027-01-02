@@ -5,8 +5,6 @@ import { resumeLanguages, type ResumeLanguage } from './language'
 
 type LanguagePickerProps = {
   language: ResumeLanguage
-  /** Whether it switches between two versions, instead of saying what the resume is in. */
-  hasVersions?: boolean
   /** Another legend, when it picks something else than the resume's language. */
   legend?: string
   disabled?: boolean
@@ -16,7 +14,6 @@ type LanguagePickerProps = {
 /** Chooses the language of the resume (or another text), as a row of radio buttons. */
 export function LanguagePicker({
   language,
-  hasVersions = false,
   legend,
   disabled,
   onChange,
@@ -27,12 +24,12 @@ export function LanguagePicker({
 
   return (
     <fieldset aria-describedby={legend ? undefined : hintId} disabled={disabled}>
-      <legend className={legend ? 'sr-only' : 'text-lg font-semibold'}>
+      <legend className={legend ? 'sr-only' : 'text-sm font-semibold'}>
         {legend ?? t('language.legend')}
       </legend>
       {!legend && (
         <p id={hintId} className="mt-1 text-sm text-ink-200">
-          {hasVersions ? t('language.versionsHint') : t('language.hint')}
+          {t('language.hint')}
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

@@ -99,6 +99,8 @@ export type ResumeDraft = {
   /** Why the user wants the job, in their own words, for the cover letters. */
   motivation?: string
   letters?: DraftLetters
+  /** What the user wants the profile to say, in their own words. */
+  profileNotes?: string
   /** The draft as it was before the AI organized it, for undo. */
   beforeOrganize?: ResumeDraft
 }
@@ -117,6 +119,14 @@ export const standardKinds = [
   'interests',
   'references',
 ] as const satisfies readonly SectionKind[]
+
+/** Kinds made of entries: several jobs, schools, projects or certificates. */
+export const entryKinds: ReadonlySet<SectionKind> = new Set([
+  'experience',
+  'education',
+  'projects',
+  'certifications',
+])
 
 export type StandardKind = (typeof standardKinds)[number]
 
@@ -155,6 +165,7 @@ export function draftFromSections(cv: CvSections, language: ResumeLanguage): Res
 
 export type DraftAction =
   | { type: 'header'; text: string }
+  | { type: 'profileNotes'; text: string }
   /** Marks a finding as done, or not, by its `suggestionKey`. */
   | { type: 'done'; key: string; done: boolean }
   /**
@@ -183,8 +194,14 @@ export type DraftAction =
   | { type: 'undoOrganize' }
   | { type: 'entry'; sectionId: string; entryId: string; field: EntryField; value: string }
   | { type: 'addEntry'; sectionId: string }
+  /** Turns a section's text into entries, as `splitEntries` read them. */
+  | { type: 'useEntries'; id: string; entries: DraftEntry[] }
+  /** Adds a project, or puts it in place of the text of the entry `replace`. */
+  | { type: 'addProject'; sectionId: string; project: ProjectText; replace?: string }
   | { type: 'removeEntry'; sectionId: string; entryId: string }
   | { type: 'moveEntry'; sectionId: string; entryId: string; by: -1 | 1 }
+
+export type ProjectText = Pick<DraftEntry, 'title' | 'organization' | 'bullets'>
 
 export type EntryField = Exclude<keyof DraftEntry, 'id'>
 
@@ -202,8 +219,20 @@ function moveItem<T extends { id: string }>(items: readonly T[], id: string, by:
   return moved
 }
 
+/**
+ * Whether the resume is sorted into fields, by the AI or by hand: there are entries, and no
+ * jobs, schools, projects or certificates left as plain text.
+ */
+export function isSorted(draft: ResumeDraft) {
+  if (draft.beforeOrganize) return true
+  return (
+    draft.sections.some((s) => s.entries) &&
+    !draft.sections.some((s) => entryKinds.has(s.kind) && !s.entries && s.body.trim())
+  )
+}
+
 /** Where a new section of `kind` goes: after the last section that usually comes before it. */
-function insertIndex(sections: readonly DraftSection[], kind: StandardKind) {
+export function insertIndex(sections: readonly DraftSection[], kind: StandardKind) {
   const rank = (k: SectionKind) => {
     const index = (standardKinds as readonly SectionKind[]).indexOf(k)
     return index === -1 ? standardKinds.length : index
@@ -238,6 +267,8 @@ export function draftReducer(draft: ResumeDraft, action: DraftAction): ResumeDra
   switch (action.type) {
     case 'header':
       return { ...draft, header: action.text }
+    case 'profileNotes':
+      return { ...draft, profileNotes: action.text }
     case 'done': {
       const others = draft.done.filter((key) => key !== action.key)
       return { ...draft, done: action.done ? [...others, action.key] : others }
@@ -266,6 +297,7 @@ export function draftReducer(draft: ResumeDraft, action: DraftAction): ResumeDra
         namedByKind: true,
         standardHeading: true,
         body: '',
+        ...(entryKinds.has(action.kind) && { entries: [emptyEntry()] }),
       })
       return { ...draft, sections }
     }
@@ -282,7 +314,7 @@ export function draftReducer(draft: ResumeDraft, action: DraftAction): ResumeDra
         const body = s.body.trimEnd()
         // Grouped skills ("Frontend: ...") get a line of their own for it.
         const last = body.split('\n').at(-1) ?? ''
-        const separator = !body ? '' : /^[^,()]{1,40}:\s/.test(last) ? '\n' : ', '
+        const separator = !body ? '' : /^[^,()]{1,40}:(?:\s|$)/.test(last) ? '\n' : ', '
         return { ...s, body: body + separator + action.skill }
       })
     }
@@ -312,6 +344,24 @@ export function draftReducer(draft: ResumeDraft, action: DraftAction): ResumeDra
       )
     case 'addEntry':
       return updateEntries(draft, action.sectionId, (entries) => [...entries, emptyEntry()])
+    case 'useEntries':
+      return updateSection(draft, action.id, (s) => ({ ...s, body: '', entries: action.entries }))
+    case 'addProject': {
+      const { project, replace } = action
+      return updateSection(draft, action.sectionId, (s) => {
+        if (!s.entries) {
+          const bullets = project.bullets.split('\n').filter((line) => line.trim())
+          const text = [project.title, project.organization, ...bullets.map((line) => `• ${line}`)]
+          return { ...s, body: [s.body.trimEnd(), text.join('\n')].filter(Boolean).join('\n\n') }
+        }
+        if (replace) {
+          return { ...s, entries: s.entries.map((e) => (e.id === replace ? { ...e, ...project } : e)) }
+        }
+        // An entry that is still empty was only waiting to be filled in.
+        const filled = s.entries.filter((e) => Object.entries(e).some(([k, v]) => k !== 'id' && v.trim()))
+        return { ...s, entries: [...filled, { ...emptyEntry(), ...project }] }
+      })
+    }
     case 'removeEntry':
       return updateEntries(draft, action.sectionId, (entries) =>
         entries.filter((e) => e.id !== action.entryId),

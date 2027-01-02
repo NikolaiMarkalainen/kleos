@@ -8,12 +8,15 @@ import { cn } from '../../utils/cn'
 import { DeleteReport } from './DeleteReport'
 import { EDIT_BUTTON_ID } from './editButton'
 import { countBySeverity, pageOf, suggestionKey } from './findings'
+import { TailorForm } from './TailorForm'
 
 type AuditReportProps = {
   fileName: string
   result: CvSections
   /** Opens the editor for this resume; no button when left out. */
   onEdit?: () => void
+  /** Opens the editor and tailors the resume to this job ad; no form when left out. */
+  onTailor?: (jobAd: string) => void
   /** Deletes the report and its edits; no button when left out. */
   onDelete?: () => void
 }
@@ -28,7 +31,7 @@ function hasText(result: CvSections) {
  * example report: a summary by severity, the findings most serious first, and the
  * sections that were recognized.
  */
-export function AuditReport({ fileName, result, onEdit, onDelete }: AuditReportProps) {
+export function AuditReport({ fileName, result, onEdit, onTailor, onDelete }: AuditReportProps) {
   const { t } = useTranslation('upload')
   const captionId = useId()
   const findings = result.suggestions
@@ -53,6 +56,7 @@ export function AuditReport({ fileName, result, onEdit, onDelete }: AuditReportP
       {hasText(result) ? (
         <>
           <Summary findings={findings} counts={counts} />
+          {onTailor && <TailorForm onTailor={onTailor} />}
           {findings.length > 0 && <FindingList findings={findings} />}
           <SectionList result={result} />
           <CouldAdd result={result} />

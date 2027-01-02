@@ -5,7 +5,7 @@
   "printShort": "Save PDF",
   "heading": "Edit your resume",
   "pageTitle": "Edit your resume · Kleos",
-  "intro": "This is your text exactly as we read it from {{fileName}}. Edit it here and check the preview. Nothing is saved on our servers: your changes stay in this browser tab until you close it.",
+  "intro": "This is your text exactly as we read it from {{fileName}}. Nothing is saved on our servers: your changes stay in this browser tab until you close it.",
   "noResume": {
     "heading": "No resume to edit yet",
     "body": "Upload your resume first. Once we've checked it, you can edit it here.",
@@ -30,7 +30,7 @@
   },
   "language": {
     "legend": "Resume language",
-    "hint": "Standard headings switch to this language. Your own text and unusual headings stay as you wrote them.",
+    "hint": "Tells Kleos which language your text is in, and switches the standard headings. It doesn't translate anything.",
     "options": {
       "en": "English",
       "fi": "Finnish (Suomi)"
@@ -53,7 +53,6 @@
     }
   },
   "sections": {
-    "heading": "Sections",
     "headingLabel": "Heading",
     "fromPdf": "{{heading}} (from your PDF)",
     "unrecognized": "Applicant tracking systems may not recognize this heading. Pick a standard one.",
@@ -68,7 +67,20 @@
     "empty": "No sections yet.",
     "addLabel": "Add a section",
     "addButton": "Add",
-    "allAdded": "Every standard section is already in your resume."
+    "allAdded": "Every standard section is already in your resume.",
+    "dismiss": "Dismiss"
+  },
+  "additions": {
+    "heading": "What to add",
+    "intro": "This isn't in your resume yet. Only add what's true.",
+    "nothing": "Nothing is missing. Open “Tailor to a job” to see what a job ad asks for.",
+    "seePreview": "See it in the preview",
+    "rewrites_one": "{{count}} suggested rewrite is waiting for you.",
+    "rewrites_other": "{{count}} suggested rewrites are waiting for you.",
+    "review": "Review",
+    "sections": "Missing sections",
+    "contact": "Missing contact details",
+    "skills": "Skills the job ad asks for. Have one? Add it to your skills:"
   },
   "preview": {
     "heading": "Preview",
@@ -79,6 +91,7 @@
       "suggested": "With suggestions",
       "current": "Your version"
     },
+    "missingHint": "Dashed green boxes show what's missing and where it goes. They're never in your PDF.",
     "suggestedHint_one": "{{count}} suggestion is shown in green. It isn't in your resume, or in the PDF, until you accept it.",
     "suggestedHint_other": "{{count}} suggestions are shown in green. They aren't in your resume, or in the PDF, until you accept them.",
     "acceptAll_one": "Accept {{count}} suggestion",
@@ -86,7 +99,7 @@
   },
   "organize": {
     "heading": "Sort into fields",
-    "intro": "Let AI sort your resume into jobs, schools and skills, so you can edit each entry on its own. It only keeps text that's already in your resume: anything else is left out. This replaces the sections below, and you can undo it.",
+    "intro": "Let AI sort your resume into jobs, schools and skills, so you can edit each entry on its own. It only keeps text that's already in your resume: anything else is left out. This replaces the text of your sections, and you can undo it.",
     "button": "Organize into fields",
     "needFile": "This page was reloaded, so we need your PDF again. Choose the same file.",
     "chooseFile": "Choose your PDF",
@@ -96,8 +109,8 @@
     "done": "Organized into fields. Check each entry: the AI can misread a layout.",
     "leftOut_one": "We left out {{count}} item the AI suggested that we couldn't find in your resume.",
     "leftOut_other": "We left out {{count}} items the AI suggested that we couldn't find in your resume.",
-    "missing_one": "{{count}} part of your resume isn't in the fields below. Copy it in if it matters:",
-    "missing_other": "{{count}} parts of your resume aren't in the fields below. Copy in what matters:",
+    "missing_one": "{{count}} part of your resume isn't in the fields. Copy it in if it matters:",
+    "missing_other": "{{count}} parts of your resume aren't in the fields. Copy in what matters:",
     "undo": "Undo organizing",
     "errors": {
       "ai_unavailable": "Organizing with AI isn't available right now. You can keep editing the text yourself.",
@@ -136,15 +149,30 @@
     "location": "Location",
     "start": "Start",
     "end": "End",
-    "datesHint": "Write dates the same way everywhere, for example 01/2022 or Jan 2022.",
-    "bullets": "Highlights",
-    "bulletsHint": "One per line.",
+    "datesHint": "Write dates the same way everywhere, for example 01/2022 or Jan 2022. Still there? Write “Present” as the end.",
+    "bullets": {
+      "experience": "Job description",
+      "education": "Details",
+      "projects": "Description",
+      "certifications": "Details",
+      "default": "Description"
+    },
+    "bulletsHint": "One point per line. Each line becomes a bullet.",
     "entryLabel": "Entry {{number}}: {{title}}",
     "untitled": "Untitled",
-    "add": "Add entry",
+    "add": {
+      "experience": "Add a job",
+      "education": "Add a school",
+      "projects": "Add a project",
+      "certifications": "Add a certificate",
+      "default": "Add entry"
+    },
     "remove": "Remove entry {{number}}",
     "moveUp": "Move entry {{number}} up",
-    "moveDown": "Move entry {{number}} down"
+    "moveDown": "Move entry {{number}} down",
+    "split": "Edit as separate entries",
+    "splitHint": "Gives each one its own dates, title and description. A blank line in the text starts a new one. Check them afterwards.",
+    "open": "Edit"
   },
   "tailor": {
     "heading": "Tailor to a job",
@@ -152,10 +180,15 @@
     "jobAdLabel": "Job ad (optional)",
     "jobAdHint": "Paste the whole ad. Without one, you get general suggestions.",
     "jobAdCount": "{{count}} of {{max}} characters",
-    "button": "Check match and suggest rewrites",
+    "button": "Tailor my resume",
     "buttonNoAd": "Suggest rewrites",
     "again": "Check again",
-    "needOrganize": "First sort your resume into fields above, so suggestions can point at each job.",
+    "needOrganize": "First sort your original resume into fields, so suggestions can point at each job.",
+    "waitForOrganize": "Your resume is being sorted into fields. You can tailor it right after.",
+    "sortsFirst": "We first sort your resume into jobs, schools and skills. This replaces the text of your sections, and you can undo it.",
+    "sorting": "Step 1 of 2: sorting your resume into fields… This usually takes 10 to 30 seconds.",
+    "needFile": "This page was reloaded, so we need your PDF again. Choose the same file and we'll go on.",
+    "chooseFile": "Choose your PDF and continue",
     "nothingToImprove": "Add a summary or a job first: those are what the suggestions rewrite.",
     "working": "Reading your resume… This usually takes 10 to 30 seconds.",
     "workingJob": "Comparing your resume with the job ad… This usually takes 10 to 30 seconds.",
@@ -259,24 +292,28 @@
       "en": "English",
       "fi": "Finnish"
     },
-    "intro": "Make a version in {{language}} too. Your name, email and phone number aren't sent.",
+    "intro": "AI translates your whole resume into {{language}}. This one stays as it is. Your name, email and phone number aren't sent.",
     "undecided": "Decide on the suggested rewrites first: only accepted ones are translated.",
-    "create": "Create {{language}} version",
+    "create": "Create {{language}} copy",
     "working": "Translating into {{language}}. This can take a minute.",
-    "upToDate": "Your {{language}} version matches this text.",
-    "stale": "You changed this text after the {{language}} version was made. Updating replaces the whole {{language}} version, including your own edits there.",
-    "update": "Update {{language}} version",
+    "upToDate": "Your {{language}} copy matches this text.",
+    "stale": "You changed this text after the {{language}} copy was made. Updating replaces the whole {{language}} copy, including your own edits there.",
+    "update": "Update {{language}} copy",
     "translated": "This version was translated from your original. Read it through before you send it.",
     "notes_one": "{{count}} line to check",
     "notes_other": "{{count}} lines to check",
     "notesHint": "A line leaves this list when you edit it.",
     "kept": "Not translated: the translation was missing or changed a number.",
-    "differs": "Different from the original: {{terms}}"
+    "differs": "Different from the original: {{terms}}",
+    "heading": "{{language}} copy of your resume",
+    "both": "Your resume in two languages",
+    "pick": "Version to edit and print",
+    "detected": "This resume is in {{language}}. Not right?"
   },
   "letter": {
     "heading": "Cover letter",
-    "intro": "Write a letter for the job ad above, in Finnish and English. It only uses your resume, your answers and what you write here.",
-    "needAd": "Paste a job ad under \"Tailor to a job\" first.",
+    "intro": "Writes a letter for one job, in Finnish and English. It only uses your resume, your answers and what you write here.",
+    "needAd": "Paste a job ad first, so the letter fits the job.",
     "motivationLabel": "Why do you want this job? (optional)",
     "motivationHint": "A sentence or two in your own words, in either language. Without it, the letter can't say why.",
     "button": "Write cover letters",
@@ -294,6 +331,133 @@
       "done": "Copied.",
       "failed": "Couldn't copy. Select the text and copy it yourself."
     },
-    "fileName": "Cover_letter"
+    "fileName": "Cover_letter",
+    "jobAd": "Job ad for the letter",
+    "jobAdHint": "The same ad as under “Tailor to a job”. Paste it in either place."
+  },
+  "skills": {
+    "intro": "Give a group a name, such as Frontend, and the name is bold on your resume. A plain list has nothing in bold.",
+    "rowLabel": "Skills {{number}}",
+    "name": "Group name (bold)",
+    "namePlaceholder": "Frontend",
+    "inGroup": "Skills in this group",
+    "list": "Plain list (not bold)",
+    "placeholder": "React, TypeScript",
+    "looks": "On your resume:",
+    "addGroup": "Add a named group",
+    "addList": "Add a plain list",
+    "moveUp": "Move skills {{number}} up",
+    "moveDown": "Move skills {{number}} down",
+    "remove": "Remove skills {{number}}"
+  },
+  "github": {
+    "heading": "Describe a project from GitHub",
+    "intro": "Paste a link and AI writes the description from what's in the repository. You check it before it goes in your resume.",
+    "link": "GitHub link",
+    "hint": "A link to one project, or to your profile to choose from all of them. Only public projects can be read.",
+    "find": "Look up",
+    "looking": "Looking up the projects…",
+    "writing": "Reading the code and writing… This usually takes 10 to 30 seconds.",
+    "none": "This profile has no public projects of its own.",
+    "choose": "Choose up to {{max}} projects to describe",
+    "inResume": "in your resume",
+    "write_one": "Describe {{count}} project",
+    "write_other": "Describe {{count}} projects",
+    "results": "Suggested descriptions",
+    "suggested": "Suggested description",
+    "toCheck": "We couldn't find this in the repository, so check it: {{terms}}",
+    "now": "In your resume now",
+    "add": "Add to my projects",
+    "addNew": "Add as a new project",
+    "replace": "Replace the one in my resume",
+    "skip": "Skip",
+    "errors": {
+      "bad_link": "That isn't a GitHub link. Try one like github.com/jane/my-app.",
+      "github_not_found": "GitHub has no public project or user at that link. Private projects can't be read.",
+      "github_limited": "GitHub doesn't allow more lookups for now. Try again in an hour.",
+      "github_failed": "We couldn't reach GitHub. Try again.",
+      "generic": "The AI couldn't describe this. Try again."
+    }
+  },
+  "profile": {
+    "heading": "Write my profile with AI",
+    "intro": "Tell it what you want. It uses your whole resume, your projects and the job ad, and never makes facts up. You check it before it replaces anything.",
+    "notes": "What should it say? (optional)",
+    "notesPlaceholder": "Shorter, and lead with my Rust projects",
+    "notesHint": "In your own words, in either language. You can also tell it something new about yourself.",
+    "bringOut": "Bring these out (optional)",
+    "withAd": "It will fit the job ad you pasted.",
+    "withoutAd": "No job ad yet, so it will be a general profile.",
+    "changeAd": "Change the job ad",
+    "addAd": "Add a job ad",
+    "working": "Writing your profile… This usually takes 5 to 20 seconds.",
+    "button": "Write my profile",
+    "again": "Change it with my instructions",
+    "suggested": "Suggested profile",
+    "toCheck": "This isn't in your resume, so check it: {{terms}}",
+    "use": "Use this profile",
+    "skip": "Skip",
+    "used": "Your profile was replaced."
+  },
+  "headerCheck": {
+    "label": "Name and contact details check",
+    "kinds": {
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "link": "Link",
+      "location": "Location"
+    },
+    "problems": {
+      "several_on_line": "Several details share a line. Put each on its own line, so every one is read correctly.",
+      "name_not_first": "The first line should be your name, but it's “{{text}}”.",
+      "name_is_title": "“{{text}}” is on the first line. Applicant tracking systems may read it as your name.",
+      "name_case": "Write your name with normal capitals, not “{{text}}”.",
+      "name_single": "“{{text}}” is only one name. Add your first and last name.",
+      "email_invalid": "“{{text}}” isn't a complete email address.",
+      "email_typo": "“{{text}}” looks like a typing mistake.",
+      "email_case": "Email addresses are usually in lower case: “{{text}}”.",
+      "phone_length": "“{{text}}” has too few or too many digits for a phone number.",
+      "phone_country": "“{{text}}” has no country code, such as +358.",
+      "phone_spacing": "“{{text}}” is easier to read with the usual spaces.",
+      "link_invalid": "“{{text}}” isn't a complete web address.",
+      "linkedin_profile": "“{{text}}” doesn't lead to a profile. It should look like linkedin.com/in/your-name."
+    },
+    "split": "Put each on its own line",
+    "change": "Change to {{fix}}",
+    "removeLine": "Remove it",
+    "edit": "Go to it",
+    "editLabel": "Go to “{{text}}”"
+  },
+  "tabs": {
+    "label": "Editor",
+    "edit": "Edit",
+    "tailorShort": "Tailor",
+    "tailorRest": "to a job",
+    "letter": "Cover letter",
+    "copy": "{{language}} copy"
+  },
+  "parts": {
+    "label": "Parts of your resume",
+    "overview": "Overview",
+    "header": "Contact details",
+    "hint": "Click any part of your resume to edit it",
+    "done": "Done",
+    "backTo": "Back to {{heading}}",
+    "toCheck_one": "({{count}} to check)",
+    "toCheck_other": "({{count}} to check)"
+  },
+  "describe": {
+    "heading": "Improve this with AI",
+    "wishes": "What should change? (optional)",
+    "placeholder": "Shorter, and more about the databases",
+    "hint": "In your own words, in either language. It only uses what is written here, and you check it first.",
+    "working": "Rewriting… This usually takes 5 to 20 seconds.",
+    "button": "Suggest a new text",
+    "again": "Try again with my instructions",
+    "suggested": "Suggested text",
+    "toCheck": "This isn't in your text, so check it: {{terms}}",
+    "use": "Use this text",
+    "used": "The description was replaced."
   }
 }

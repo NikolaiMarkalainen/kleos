@@ -80,6 +80,20 @@ describe('OrganizePanel', () => {
     expect(within(suggestions).getByText('0 of 1 fixed')).toBeInTheDocument()
   })
 
+  it('links a project to its address, in the preview and so in the PDF', async () => {
+    const user = userEvent.setup()
+    const { answer } = pendingFetch()
+    const { panel, preview } = renderEditor()
+    await user.click(within(panel).getByRole('button', { name: /Organize into fields/ }))
+    const organized = extraction()
+    organized.content.projects = [{ name: 'Chess | TypeScript', link: 'github.com/jane/chess', highlights: [] }]
+    answer(Response.json(organized))
+    await within(panel).findByText(/Organized into fields/)
+    for (const name of ['Chess', 'github.com/jane/chess']) {
+      expect(within(preview).getByRole('link', { name })).toHaveAttribute('href', 'https://github.com/jane/chess')
+    }
+  })
+
   it('jumps to the bullet a finding is about', async () => {
     const user = userEvent.setup()
     const { answer } = pendingFetch()
@@ -91,7 +105,7 @@ describe('OrganizePanel', () => {
     const suggestions = screen.getByRole('region', { name: 'Suggestions' })
     const item = within(suggestions).getByText('Leave out "I"').closest('li')!
     await user.click(within(item).getByRole('button', { name: 'Go to the entry' }))
-    const bullets = screen.getAllByRole('textbox', { name: 'Highlights' })[0] as HTMLTextAreaElement
+    const bullets = screen.getAllByRole('textbox', { name: 'Job description' })[0] as HTMLTextAreaElement
     expect(bullets).toHaveFocus()
     expect(bullets.value.slice(bullets.selectionStart, bullets.selectionEnd)).toBe(
       'I built the billing service',
@@ -115,7 +129,7 @@ describe('OrganizePanel', () => {
     await within(panel).findByText(/Organized into fields/)
 
     await user.click(screen.getByRole('button', { name: 'Go to the line' }))
-    expect(screen.getAllByRole('textbox', { name: 'Highlights' })[0]).toHaveFocus()
+    expect(screen.getAllByRole('textbox', { name: 'Job description' })[0]).toHaveFocus()
   })
 
   it('can be cancelled, leaving the draft as it was', async () => {

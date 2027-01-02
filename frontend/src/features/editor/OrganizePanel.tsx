@@ -6,69 +6,38 @@ import { severityStyle } from '../../components/severity'
 import { uploadedFileFor } from '../upload/uploadedFile'
 import { stillMissing } from './content'
 import type { DraftAction, ResumeDraft } from './draft'
-import { useOrganize } from './useOrganize'
-
-/** Codes with their own message here; upload errors reuse the upload screen's messages. */
-const organizeErrors = [
-  'ai_unavailable',
-  'ai_not_installed',
-  'ai_not_signed_in',
-  'ai_busy',
-  'ai_failed',
-  'rate_limited',
-  'no_text',
-  'cv_too_long',
-] as const
-const uploadErrors = [
-  'not_pdf',
-  'file_too_large',
-  'empty_file',
-  'encrypted_pdf',
-  'malformed_pdf',
-  'no_pages',
-  'pdf_timeout',
-  'too_much_text',
-  'network_error',
-] as const
+import { useOrganizeErrorText, type Organizer } from './useOrganize'
 
 type OrganizePanelProps = {
   reportId: string
   draft: ResumeDraft
   dispatch: Dispatch<DraftAction>
+  organizer: Organizer
 }
 
 /**
  * The optional AI step: sorts the resume into entries on request. Shows progress with a
  * cancel button, explains failures, and offers undo once done.
  */
-export function OrganizePanel({ reportId, draft, dispatch }: OrganizePanelProps) {
+export function OrganizePanel({ reportId, draft, dispatch, organizer }: OrganizePanelProps) {
   const { t } = useTranslation('editor')
-  const { t: tUpload } = useTranslation('upload')
-  const { state, organize, cancel } = useOrganize(draft, dispatch)
+  const errorText = useOrganizeErrorText()
+  const { organize, cancel, startedBy } = organizer
+  const state = startedBy === 'organize' ? organizer.state : ({ status: 'idle' } as const)
   const fileInput = useRef<HTMLInputElement>(null)
   const file = uploadedFileFor(reportId)
   const organized = draft.beforeOrganize !== undefined
   const missing = stillMissing(draft)
 
   function start() {
-    if (file) void organize(file)
+    if (file) void organize(file, 'organize')
     else fileInput.current?.click()
   }
 
   function fileChosen(event: ChangeEvent<HTMLInputElement>) {
     const chosen = event.target.files?.[0]
     event.target.value = ''
-    if (chosen) void organize(chosen)
-  }
-
-  function errorMessage(code: string) {
-    if ((organizeErrors as readonly string[]).includes(code)) {
-      return t(`organize.errors.${code as (typeof organizeErrors)[number]}`)
-    }
-    if ((uploadErrors as readonly string[]).includes(code)) {
-      return tUpload(`errors.${code as (typeof uploadErrors)[number]}`)
-    }
-    return tUpload('errors.generic')
+    if (chosen) void organize(chosen, 'organize')
   }
 
   return (
@@ -130,7 +99,7 @@ export function OrganizePanel({ reportId, draft, dispatch }: OrganizePanelProps)
                 <span aria-hidden="true" className={severityStyle.critical.text}>
                   {severityStyle.critical.icon}
                 </span>
-                {errorMessage(state.errorCode)}
+                {errorText(state.errorCode)}
               </p>
             )}
             {!file && <p className="text-sm text-ink-200">{t('organize.needFile')}</p>}

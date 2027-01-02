@@ -1,4 +1,4 @@
-import { useId, type Dispatch } from 'react'
+import { useEffect, useId, useRef, type ChangeEvent, type Dispatch } from 'react'
 import { useTranslation } from 'react-i18next'
 import { improveCv } from '../../api/improve'
 import { PrimaryButton } from '../../components/PrimaryButton'
@@ -8,8 +8,12 @@ import { useCancellableRequest } from '../../hooks/useCancellableRequest'
 import { MAX_JOB_AD_CHARS, type JobKeyword, type JobMatch } from '../../types/improve'
 import { cn } from '../../utils/cn'
 import { canImprove, contentFromDraft, draftText, hasTerm, targetFieldId } from './content'
-import type { ResumeDraft } from './draft'
-import { fieldClasses, jumpTo } from './fields'
+import { isSorted, type ResumeDraft } from './draft'
+import { fieldClasses } from './fields'
+import { uploadedFileFor } from '../upload/uploadedFile'
+import { JOB_AD_FIELD_ID } from './fields'
+import { JobAdField } from './JobAdField'
+import { useGoTo } from './places'
 import { ProposalReview } from './ProposalReview'
 import {
   answersToSend,
@@ -18,6 +22,7 @@ import {
   type DraftAnswer,
   type EditorAction,
 } from './review'
+import { useOrganizeErrorText, type Organizer } from './useOrganize'
 
 const knownErrors = [
   'ai_not_installed',
@@ -33,31 +38,44 @@ const knownErrors = [
 ] as const
 
 type TailorPanelProps = {
+  reportId: string
   draft: ResumeDraft
   dispatch: Dispatch<EditorAction>
+  organizer: Organizer
+  /** Start tailoring when the panel opens: the user already asked for it on the report. */
+  autoStart?: boolean
+  onAutoStarted?: () => void
 }
 
 /**
  * Paste a job ad, see how well the resume matches it, and review suggested rewrites.
- * Works without a job ad too (general rewrites). Needs the resume sorted into fields first.
+ * Works without a job ad too (general rewrites). One click does it all: a resume that isn't
+ * sorted into fields yet is sorted first.
  */
-export function TailorPanel({ draft, dispatch }: TailorPanelProps) {
+export function TailorPanel({
+  reportId,
+  draft,
+  dispatch,
+  organizer,
+  autoStart = false,
+  onAutoStarted,
+}: TailorPanelProps) {
   const { t } = useTranslation('editor')
   const { state, run, cancel } = useCancellableRequest()
-  const jobAdId = useId()
-  const hintId = useId()
-  const countId = useId()
+  const organizeErrorText = useOrganizeErrorText()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const file = uploadedFileFor(reportId)
   const jobAd = draft.jobAd ?? ''
-  const organized = draft.sections.some((s) => s.entries)
+  const organized = isSorted(draft)
   const review = draft.review
   const questions = questionsWithAnswers(draft)
   const tooLong = jobAd.length > MAX_JOB_AD_CHARS
 
-  function check() {
-    if (tooLong) return
-    const { content, targets } = contentFromDraft(draft)
+  /** Asks for rewrites of `resume`: the draft, or what it became by sorting it just now. */
+  function improve(resume: ResumeDraft) {
+    const { content, targets } = contentFromDraft(resume)
     const ad = jobAd.trim() || null
-    const answers = answersToSend(draft, targets)
+    const answers = answersToSend(resume, targets)
     // The same ad is measured against the same keywords every time.
     const keywords = (ad && review?.jobAd === ad && review.jobMatch?.keywords) || []
     void run(
@@ -75,10 +93,50 @@ export function TailorPanel({ draft, dispatch }: TailorPanelProps) {
     )
   }
 
+  async function sortAndImprove(pdf: File) {
+    const sorted = await organizer.organize(pdf, 'tailor')
+    if (sorted && canImprove(sorted)) improve(sorted)
+  }
+
+  function check() {
+    if (tooLong) return
+    if (organized) improve(draft)
+    else if (file) void sortAndImprove(file)
+    else fileInput.current?.click()
+  }
+
+  function fileChosen(event: ChangeEvent<HTMLInputElement>) {
+    const chosen = event.target.files?.[0]
+    event.target.value = ''
+    if (chosen) void sortAndImprove(chosen)
+  }
+
+  // After a reload the PDF is gone: then the user has to choose it, so nothing can start.
+  const startNow = useRef(() => {})
+  useEffect(() => {
+    startNow.current = () => {
+      if (organized ? canImprove(draft) : file && !draft.translation) check()
+    }
+  })
+  useEffect(() => {
+    if (!autoStart) return
+    // Deferred, so that React's development double mount doesn't start it twice.
+    const timer = setTimeout(() => {
+      onAutoStarted?.()
+      startNow.current()
+    })
+    return () => clearTimeout(timer)
+  }, [autoStart, onAutoStarted])
+
+  const sorting = organizer.state.status === 'working'
+  const sortError =
+    organizer.state.status === 'failed' && organizer.startedBy === 'tailor'
+      ? organizeErrorText(organizer.state.errorCode)
+      : null
   const errorCode = state.status === 'failed' ? state.errorCode : tooLong ? 'job_too_long' : null
   const errorText =
     errorCode === null
-      ? null
+      ? sortError
       : (knownErrors as readonly string[]).includes(errorCode)
         ? t(`tailor.errors.${errorCode as (typeof knownErrors)[number]}`)
         : t('tailor.errors.generic')
@@ -93,30 +151,13 @@ export function TailorPanel({ draft, dispatch }: TailorPanelProps) {
       </h2>
       <p className="mt-1 text-sm text-ink-200">{t('tailor.intro')}</p>
 
-      <label
-        htmlFor={jobAdId}
-        className="mt-4 block font-mono text-xs tracking-widest text-ink-400 uppercase"
-      >
-        {t('tailor.jobAdLabel')}
-      </label>
-      <textarea
-        id={jobAdId}
+      <JobAdField
+        id={JOB_AD_FIELD_ID}
+        label={t('tailor.jobAdLabel')}
+        hint={t('tailor.jobAdHint')}
         value={jobAd}
-        rows={5}
-        aria-describedby={`${hintId} ${countId}`}
-        aria-invalid={tooLong || undefined}
-        onChange={(event) => dispatch({ type: 'jobAd', text: event.target.value })}
-        className={cn(fieldClasses, 'mt-2 max-h-[40vh] min-h-28 resize-y leading-relaxed')}
+        onChange={(text) => dispatch({ type: 'jobAd', text })}
       />
-      <div className="mt-1 flex flex-wrap justify-between gap-x-3 text-xs text-ink-400">
-        <p id={hintId}>{t('tailor.jobAdHint')}</p>
-        <p id={countId} className={cn('font-mono', tooLong && 'text-ink-50')}>
-          {t('tailor.jobAdCount', {
-            count: jobAd.length.toLocaleString('en'),
-            max: MAX_JOB_AD_CHARS.toLocaleString('en'),
-          })}
-        </p>
-      </div>
 
       <div aria-live="polite" className="mt-3 space-y-3">
         {errorText && (
@@ -127,30 +168,60 @@ export function TailorPanel({ draft, dispatch }: TailorPanelProps) {
             {errorText}
           </p>
         )}
-        {!organized ? (
+        {sorting && organizer.startedBy === 'organize' ? (
+          <p className="text-sm text-ink-200">{t('tailor.waitForOrganize')}</p>
+        ) : !organized && draft.translation ? (
           <p className="text-sm text-ink-200">{t('tailor.needOrganize')}</p>
-        ) : !canImprove(draft) ? (
+        ) : organized && !canImprove(draft) ? (
           <p className="text-sm text-ink-200">{t('tailor.nothingToImprove')}</p>
-        ) : state.status === 'working' ? (
+        ) : sorting || state.status === 'working' ? (
           <div className="flex flex-wrap items-center gap-3">
             <span
               aria-hidden="true"
               className="size-4 shrink-0 animate-spin rounded-full border-2 border-ink-700 border-t-signal motion-reduce:animate-none"
             />
             <p className="flex-1 text-sm text-ink-200">
-              {jobAd.trim() ? t('tailor.workingJob') : t('tailor.working')}
+              {sorting
+                ? t('tailor.sorting')
+                : jobAd.trim()
+                  ? t('tailor.workingJob')
+                  : t('tailor.working')}
             </p>
-            <SecondaryButton onClick={cancel}>{t('tailor.cancel')}</SecondaryButton>
+            <SecondaryButton onClick={sorting ? organizer.cancel : cancel}>
+              {t('tailor.cancel')}
+            </SecondaryButton>
           </div>
         ) : (
-          <PrimaryButton size="sm" withArrow onClick={check}>
-            {review ? t('tailor.again') : jobAd.trim() ? t('tailor.button') : t('tailor.buttonNoAd')}
-          </PrimaryButton>
+          <>
+            {!organized && (
+              <p className="text-sm text-ink-200">
+                {file ? t('tailor.sortsFirst') : t('tailor.needFile')}
+              </p>
+            )}
+            <PrimaryButton size="sm" withArrow onClick={check}>
+              {!organized && !file
+                ? t('tailor.chooseFile')
+                : review
+                  ? t('tailor.again')
+                  : jobAd.trim()
+                    ? t('tailor.button')
+                    : t('tailor.buttonNoAd')}
+            </PrimaryButton>
+          </>
         )}
         {review && state.status !== 'working' && (review.jobAd ?? '') !== jobAd.trim() && (
           <p className="text-sm text-ink-200">{t('tailor.staleAd')}</p>
         )}
       </div>
+
+      <input
+        ref={fileInput}
+        type="file"
+        accept="application/pdf,.pdf"
+        hidden
+        onChange={fileChosen}
+        data-testid="tailor-file-input"
+      />
 
       {review?.jobMatch && <MatchSummary match={review.jobMatch} draft={draft} />}
       {review && questions.length > 0 && (
@@ -310,6 +381,7 @@ type QuestionsProps = {
 
 /** What the AI couldn't find in the resume, for the user to fill in. */
 function Questions({ questions, draft, dispatch, onCheck }: QuestionsProps) {
+  const goTo = useGoTo()
   const { t } = useTranslation('editor')
   const baseId = useId()
   const answered = questions.some((q) => q.answer.trim())
@@ -339,7 +411,7 @@ function Questions({ questions, draft, dispatch, onCheck }: QuestionsProps) {
                 className={cn(fieldClasses, 'mt-2 resize-y leading-relaxed')}
               />
               {fieldId && (
-                <SecondaryButton className="mt-2" onClick={() => jumpTo(fieldId)}>
+                <SecondaryButton className="mt-2" onClick={() => goTo(fieldId)}>
                   {t('tailor.questions.goTo')}
                 </SecondaryButton>
               )}

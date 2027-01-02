@@ -6,9 +6,12 @@ Audits your CV for ATS compatibility and recruitment standards, and tailors it t
 - **Tailor:** paste a job ad to see how well your CV matches it, and review suggested rewrites one by one.
 - **Finnish and English:** make a version of your CV in the other language, and a cover letter in both.
 - **Skills in demand:** search current job ads for skills that would suit you, each with its source.
+- **Edit on the page:** click any part of your CV and its fields open beside it. Each job and project has its own "Improve this with AI", which only uses what that entry says.
+- **Profile:** say what you want your profile to bring out, and get one written from your whole CV and the job ad.
+- **Projects from GitHub:** paste a link to a public project, or to your profile, and get a description written from what is in the repository. You check it before it goes in your CV.
 - **Fill in the blanks:** Kleos asks about what the job wants and your CV doesn't show. It never makes facts up.
 
-Kleos runs on your own computer and uses your own Claude subscription through [Claude Code](https://code.claude.com/docs/en/setup), so you don't need an API key. The AI steps send your CV and the job ad to Anthropic; the audit runs entirely on your computer.
+Kleos runs on your own computer and uses your own Claude subscription through [Claude Code](https://code.claude.com/docs/en/setup), so you don't need an API key. The AI steps send your CV, the job ad and the GitHub projects you pick to Anthropic; the audit runs entirely on your computer.
 
 ## Set up on your computer
 
@@ -68,10 +71,9 @@ Open <http://localhost:5173>.
 ## Example
 
 1. Choose **Upload your resume** and pick a PDF. The report appears right away.
-2. Choose **Edit your resume**, then **Organize into fields**.
-3. Paste a job ad under **Tailor to a job** and choose **Check match and suggest rewrites**.
-4. Answer the questions that apply to you, then choose **Update suggestions with my answers**.
-5. Accept, edit or reject each rewrite, then choose **Print or save as PDF**.
+2. Paste a job ad under **Applying for a job?** and choose **Tailor my resume**. Kleos sorts your CV into fields, then checks the match and suggests rewrites.
+3. Answer the questions that apply to you, then choose **Update suggestions with my answers**.
+4. Accept, edit or reject each rewrite, then choose **Print or save as PDF**.
 
 Or do it in one request, with the job ad's text in `job.txt`:
 

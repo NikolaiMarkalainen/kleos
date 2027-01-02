@@ -470,6 +470,7 @@ dependencies = [
  "cv-adjuster-core",
  "dotenvy",
  "http-body-util",
+ "reqwest",
  "serde",
  "serde_json",
  "thiserror",
